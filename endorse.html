@@ -1,0 +1,232 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#00463c"><title>Biomed Endorsement</title><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><script>
+/* ===== Firebase project settings – filled in once (safe to be public: access is controlled by logins + security rules) ===== */
+window.FIREBASE_CONFIG = {"apiKey":"AIzaSyDO-ExsJJiUpiomn3TjbHLMxoP0O4MBhIo","authDomain":"mair-equipment-audit.firebaseapp.com","projectId":"mair-equipment-audit","storageBucket":"mair-equipment-audit.firebasestorage.app","messagingSenderId":"858188173440","appId":"1:858188173440:web:030092fdd35754942f5665"};
+</script>
+<script type="module">
+/* Thin connection layer between the app and Google Firebase (login + live database). */
+const CFG = window.FIREBASE_CONFIG;
+const V = '10.12.2', G = 'https://www.gstatic.com/firebasejs/' + V + '/';
+async function boot() {
+  if (!CFG || !CFG.apiKey) { window.FBX_ERR = 'noconfig'; return; }
+  const { initializeApp, deleteApp } = await import(G + 'firebase-app.js');
+  const au = await import(G + 'firebase-auth.js');
+  const fs = await import(G + 'firebase-firestore.js');
+  const app = initializeApp(CFG);
+  const auth = au.getAuth(app);
+  try { await au.setPersistence(auth, au.browserLocalPersistence); } catch (e) {}
+  let db;
+  try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
+  catch (e) { db = fs.getFirestore(app); }
+  const ref = p => fs.doc(db, ...p.split('/'));
+  const authReady = new Promise(res => { const u = au.onAuthStateChanged(auth, x => { u(); res(x); }); });
+  const wrap = d => d.exists() ? d.data() : null;
+  window.FBX = {
+    authReady: async () => { const u = await authReady; return auth.currentUser ? { uid: auth.currentUser.uid, email: auth.currentUser.email } : (u ? { uid: u.uid, email: u.email } : null); },
+    user: () => auth.currentUser ? { uid: auth.currentUser.uid, email: auth.currentUser.email } : null,
+    signIn: (e, p) => au.signInWithEmailAndPassword(auth, e, p).then(c => ({ uid: c.user.uid, email: c.user.email })),
+    signOut: () => au.signOut(auth),
+    createSelf: (e, p) => au.createUserWithEmailAndPassword(auth, e, p).then(c => c.user.uid),
+    createUser: async (e, p) => {               /* make an account for someone else without signing out of yours */
+      const a2 = initializeApp(CFG, 'sec' + Date.now() + Math.random().toString(36).slice(2));
+      try { const a2u = au.getAuth(a2); const c = await au.createUserWithEmailAndPassword(a2u, e, p); const uid = c.user.uid; await au.signOut(a2u); return uid; }
+      finally { try { await deleteApp(a2); } catch (_) {} }
+    },
+    setPw: p => au.updatePassword(auth.currentUser, p),
+    changePw: async (oldPw, newPw) => { const u = auth.currentUser; await au.reauthenticateWithCredential(u, au.EmailAuthProvider.credential(u.email, oldPw)); await au.updatePassword(u, newPw); },
+    get: async p => { try { return wrap(await fs.getDocFromServer(ref(p))); } catch (e) { if (e && /permission/.test(e.code || '')) throw e; return wrap(await fs.getDoc(ref(p))); } },
+    set: (p, d, merge) => fs.setDoc(ref(p), d, merge ? { merge: true } : {}),
+    update: (p, d) => fs.updateDoc(ref(p), d),
+    del: p => fs.deleteDoc(ref(p)),
+    append: (p, base, entries) => fs.setDoc(ref(p), Object.assign({}, base, { entries: fs.arrayUnion(...entries) }), { merge: true }),
+    onDoc: (p, cb, err) => fs.onSnapshot(ref(p), s => cb(wrap(s)), err),
+    onQuery: (coll, cb, err) => fs.onSnapshot(fs.collection(db, coll), s => cb(s.docChanges().map(c => ({ type: c.type, id: c.doc.id, data: c.doc.data() }))), err),
+    list: async (coll, o = {}) => { const c = []; if (o.order) c.push(fs.orderBy(...o.order)); if (o.limit) c.push(fs.limit(o.limit));
+      const s = await fs.getDocs(fs.query(fs.collection(db, coll), ...c)); return s.docs.map(d => ({ id: d.id, data: d.data() })); }
+  };
+}
+boot().catch(e => { window.FBX_ERR = 'load: ' + (e && e.message || e); }).finally(() => { window.FBX_DONE = 1; dispatchEvent(new Event('fbx')); });
+</script>
+</head><body><style>
+:root{--g:#00463c;--g2:#0a6b5c;--pri:#0095d4;--ink:#17212b;--mut:#6b7686;--line:#e4e9ef;--bg:#f2f5f8;--todo:#64748b;--doing:#0095d4;--block:#d97706;--done:#16a34a;--bad:#dc2626}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--g);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0;flex:1}header .pill{background:rgba(255,255,255,.16);color:#fff}
+nav.tabs{display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--line);padding:0 12px;position:sticky;top:48px;z-index:4;overflow-x:auto}
+nav.tabs button{border:0;background:none;padding:11px 14px;font:inherit;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav.tabs button.on{color:var(--g);border-color:var(--g)}
+main{max-width:1250px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;border-left:5px solid var(--c)}
+.kpi b{font-size:28px;display:block;line-height:1.1}.kpi span{color:var(--mut);font-size:12.5px;font-weight:600}
+.cols{display:grid;grid-template-columns:2fr 1fr;gap:12px}@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:600;background:#eef2f6;color:#334}
+.s-todo{background:#eef2f6;color:var(--todo)}.s-doing{background:#e0f2fe;color:#0369a1}.s-blocked{background:#fef3c7;color:#92400e}.s-done{background:#dcfce7;color:#166534}
+.p-High{background:#fee2e2;color:#991b1b}.p-Medium{background:#fef9c3;color:#854d0e}.p-Low{background:#f1f5f9;color:#475569}
+.od{color:var(--bad);font-weight:700}
+.task{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;margin-bottom:8px;cursor:pointer;border-left:4px solid var(--c,#cbd5e1)}
+.task:hover{box-shadow:0 2px 8px #0001}.task .t{font-weight:700}.task .m{color:var(--mut);font-size:12.5px;display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;align-items:center}
+.board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:10px;overflow-x:auto}
+.colm{background:#e9eef3;border-radius:14px;padding:10px;min-height:200px}.colm h4{margin:2px 4px 10px;display:flex;justify-content:space-between;font-size:13.5px}
+.colm.drop{outline:3px dashed var(--pri)}
+button.b{font:inherit;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 12px;cursor:pointer;font-weight:600;color:var(--ink)}
+button.b.pri{background:var(--g);color:#fff;border-color:var(--g)}button.b.sm{padding:3px 9px;font-size:12.5px}
+input,select,textarea{font:inherit;border:1px solid #cfd7e1;border-radius:8px;padding:7px 9px;background:#fff;color:inherit;width:100%}
+label.l{font-size:12px;color:var(--mut);font-weight:600;display:block;margin:6px 0 2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 140px}
+.bar{height:10px;background:#eef2f6;border-radius:6px;overflow:hidden;display:flex}.bar i{display:block;height:100%}
+.feed div{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.feed small{color:var(--mut)}
+dialog{border:0;border-radius:16px;padding:0;width:min(640px,96vw);box-shadow:0 20px 60px #0004}dialog::backdrop{background:#0006}
+.dh{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700;display:flex;justify-content:space-between}.db{padding:12px 16px;max-height:70vh;overflow:auto}.df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.note{background:#f8fafc;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}.note small{color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#17212b;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;z-index:99;pointer-events:none}.toast.on{opacity:1}
+.fab{position:fixed;right:18px;bottom:18px;width:56px;height:56px;border-radius:50%;background:var(--g);color:#fff;border:0;font-size:30px;box-shadow:0 6px 18px #0004;cursor:pointer;z-index:6}
+section[hidden]{display:none}.hint{color:var(--mut);font-size:12.5px}.empty{color:var(--mut);text-align:center;padding:20px}
+.flt{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.flt>*{flex:1 1 150px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td{padding:7px;border-bottom:1px solid var(--line);text-align:left}table.t th{color:var(--mut);font-size:12px}table.t tr{cursor:pointer}
+</style>
+<header><h1>📋 Biomed Endorsement</h1><span class="pill" id="online"></span><span class="pill" id="save">Connecting…</span><span class="pill" id="who"></span></header>
+<nav class="tabs" id="tabs"><button data-t="dash" class="on">Dashboard</button><button data-t="board">Board</button><button data-t="list">All tasks</button><button data-t="ho">Shift handover</button><button data-t="me">Account</button></nav>
+<main>
+<section id="t-dash">
+ <div class="kpis" id="kpis"></div>
+ <div class="cols">
+  <div>
+   <div class="card"><h3>⚠ Needs attention</h3><div id="attn"></div></div>
+   <div class="card"><h3>🔵 Ongoing now</h3><div id="ongoing"></div></div>
+  </div>
+  <div>
+   <div class="card"><h3>👥 Workload</h3><div id="load"></div></div>
+   <div class="card"><h3>📝 Latest handover</h3><div id="lastHo"></div></div>
+   <div class="card"><h3>🕘 Activity</h3><div class="feed" id="feed"></div></div>
+  </div>
+ </div>
+</section>
+<section id="t-board" hidden><div class="flt"><select id="bOwner"></select><select id="bCat"></select><input id="bQ" placeholder="Search…"></div><div class="board" id="board"></div><p class="hint">Drag a card to another column to change its status (or open it).</p></section>
+<section id="t-list" hidden><div class="flt"><input id="lQ" placeholder="Search title, asset, location…"><select id="lSt"></select><select id="lOwner"></select><select id="lPri"></select></div>
+ <div class="card" style="padding:0;overflow:auto"><table class="t"><thead><tr><th>Task</th><th>Status</th><th>Priority</th><th>Owner</th><th>Due</th><th>Asset / location</th><th>Updated</th></tr></thead><tbody id="lBody"></tbody></table></div></section>
+<section id="t-ho" hidden>
+ <div class="card"><h3>Write my handover</h3><p class="hint">What's done, what's ongoing, what the next person must know. Your open tasks are attached automatically.</p>
+  <textarea id="hoText" rows="5" placeholder="e.g. ICU ventilator V12 – waiting for flow sensor from vendor, follow up at 10 am. CT room PPM done."></textarea>
+  <div class="row" style="margin-top:8px"><select id="hoShift" style="flex:0 1 200px"><option>Day shift</option><option>Night shift</option><option>End of week</option></select><button class="b pri" id="hoSave" style="flex:0 0 auto">Save handover</button></div></div>
+ <div id="hoList"></div>
+</section>
+<section id="t-me" hidden><div class="card"><h3>Account</h3><p id="meInfo"></p><div class="row"><button class="b" id="pwChange" style="flex:0 0 auto">Change my password</button><button class="b" id="signOut" style="flex:0 0 auto">Sign out</button></div>
+ <p class="hint">Same login as the Equipment Audit app. Admins add people from the audit app's Account tab.</p></div>
+ <div class="card"><h3>Export</h3><button class="b" id="xls">⬇ Download all tasks (Excel)</button></div></section>
+</main>
+<button class="fab" id="fab" title="New task" hidden>+</button>
+<dialog id="dlg"><div class="dh"><span id="dT"></span><button class="b sm" onclick="document.getElementById('dlg').close()">✕</button></div><div class="db" id="dB"></div><div class="df" id="dF"></div></dialog>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const now=()=>new Date().toISOString(),today=()=>new Date().toISOString().slice(0,10);
+const fmt=t=>{if(!t)return'';const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+d.toTimeString().slice(0,5)};
+const ago=t=>{const s=(Date.now()-new Date(t))/1000;return s<60?'just now':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' d ago'};
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)}
+const ST={todo:'To start',doing:'Ongoing',blocked:'On hold / waiting',done:'Done'},STC={todo:'var(--todo)',doing:'var(--doing)',blocked:'var(--block)',done:'var(--done)'};
+const PRI=['High','Medium','Low'],CAT=['Breakdown / repair','PPM','Installation','Procurement / PRF','Vendor follow-up','Calibration','Inspection','Admin','Other'];
+let ME=null,MEDOC=null,ROSTER=null,TASKS={},HOS={},ONLINE={},PENDING=0,READY=false,TAB='dash';
+function dialog(t,b,f){$('dT').textContent=t;$('dB').innerHTML=b;$('dF').innerHTML=f||'';if(!$('dlg').open)$('dlg').showModal()}
+function status(){const s=$('save');s.textContent=!READY?'Connecting…':!navigator.onLine?'Offline · will sync':PENDING?'Saving…':'✓ Saved online'}
+addEventListener('online',status);addEventListener('offline',status);
+const track=p=>{PENDING++;status();return p.then(r=>{PENDING--;status();return r},e=>{PENDING--;status();toast('Not saved: '+(e.code||e.message));throw e})};
+const people=()=>((ROSTER&&ROSTER.users)||[]).map(u=>u.name).sort();
+const overdue=t=>t.due&&t.status!=='done'&&t.due<today();
+const list=()=>Object.entries(TASKS).map(([id,t])=>Object.assign({id},t));
+/* ---------- sign-in ---------- */
+function signIn(msg){return new Promise(res=>{const names=people();dialog('Sign in',`<label class="l">Your name</label><select id="siN">${names.map(n=>`<option>${esc(n)}</option>`)}</select><label class="l">Password</label><input type="password" id="siP"><p class="hint">Same name and password as the Equipment Audit app.</p><p id="siE" style="color:var(--bad)">${esc(msg||'')}</p>`,'<button class="b pri" id="siGo">Sign in</button>');
+ $('dlg').oncancel=e=>e.preventDefault();const last=localStorage.getItem('eqaudit_online_lastname');if(last&&names.includes(last))$('siN').value=last;
+ const go=async()=>{const u=ROSTER.users.find(x=>x.name===$('siN').value);try{await FBX.signIn(u.email,$('siP').value);localStorage.setItem('eqaudit_online_lastname',u.name);$('dlg').close();res()}catch(e){$('siE').textContent=/invalid|wrong/.test(e.code||'')?'Wrong password.':'Could not sign in: '+(e.code||e.message)}};
+ $('siGo').onclick=go;$('siP').onkeydown=e=>{if(e.key==='Enter')go()}})}
+async function boot(){await new Promise(r=>{if(window.FBX_DONE)r();else addEventListener('fbx',r,{once:true})});
+ if(!window.FBX){document.querySelector('main').innerHTML='<div class="card">Cannot reach the online database. Check the internet and reload.</div>';return}
+ ROSTER=await FBX.get('public/roster');if(!ROSTER){document.querySelector('main').innerHTML='<div class="card">No accounts yet – set up the Equipment Audit app first.</div>';return}
+ let u=await FBX.authReady(),msg='';
+ for(;;){if(!u){await signIn(msg);u=FBX.user()}MEDOC=await FBX.get('users/'+u.uid).catch(()=>null);if(MEDOC&&MEDOC.active)break;await FBX.signOut();u=null;msg='This account is not active.'}
+ if(MEDOC.must){toast('Set your own password in the Equipment Audit app first');}
+ ME=MEDOC.name;READY=true;$('who').textContent=ME.split(' ')[0];$('fab').hidden=false;status();
+ FBX.onQuery('tasks',ch=>{ch.forEach(c=>c.type==='removed'?delete TASKS[c.id]:TASKS[c.id]=c.data);draw()},e=>toast('Cannot read tasks: '+(e.code||e.message)));
+ FBX.onQuery('handovers',ch=>{ch.forEach(c=>c.type==='removed'?delete HOS[c.id]:HOS[c.id]=c.data);draw()},()=>{});
+ FBX.onQuery('presence',ch=>{ch.forEach(c=>c.type==='removed'?delete ONLINE[c.id]:ONLINE[c.id]=c.data);drawOnline()},()=>{});
+ const beat=()=>FBX.set('presence/'+ME,{name:ME,at:now()},true).catch(()=>{});beat();setInterval(()=>{if(!document.hidden)beat()},120000);setInterval(drawOnline,60000)}
+function drawOnline(){const L=Object.values(ONLINE).filter(p=>Date.now()-new Date(p.at)<5*60000).map(p=>p.name);$('online').textContent=L.length?'👥 '+L.map(n=>n.split(' ')[0]).join(', '):''}
+/* ---------- tasks ---------- */
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function taskCard(t){const o=overdue(t);return`<div class="task" draggable="true" data-id="${t.id}" style="--c:${STC[t.status]}"><div class="t">${esc(t.title)}</div><div class="m"><span class="pill s-${t.status}">${ST[t.status]}</span><span class="pill p-${t.pri}">${t.pri}</span>${t.owner?`<span>👤 ${esc(t.owner.split(' ')[0])}</span>`:''}${t.due?`<span class="${o?'od':''}">📅 ${esc(t.due.slice(8))}/${esc(t.due.slice(5,7))}${o?' overdue':''}</span>`:''}${t.asset?`<span>🔧 ${esc(t.asset)}</span>`:''}${(t.notes||[]).length?`<span>💬 ${t.notes.length}</span>`:''}</div></div>`}
+function openTask(id){const t=id?TASKS[id]:{title:'',desc:'',status:'todo',pri:'Medium',owner:ME,due:'',asset:'',loc:'',cat:'Breakdown / repair',notes:[]};
+ const opt=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+ dialog(id?'Task':'New task',`<label class="l">What needs to be done *</label><input id="fT" value="${esc(t.title)}" placeholder="e.g. Repair ventilator V12 in ICU">
+ <div class="row"><div><label class="l">Status</label><select id="fS">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${k===t.status?'selected':''}>${v}</option>`).join('')}</select></div><div><label class="l">Priority</label><select id="fP">${opt(PRI,t.pri)}</select></div><div><label class="l">Assigned to</label><select id="fO"><option value="">— nobody yet —</option>${opt(people(),t.owner)}</select></div></div>
+ <div class="row"><div><label class="l">Category</label><select id="fC">${opt(CAT,t.cat)}</select></div><div><label class="l">Due date</label><input type="date" id="fD" value="${esc(t.due)}"></div></div>
+ <div class="row"><div><label class="l">Asset no. / equipment</label><input id="fA" value="${esc(t.asset)}"></div><div><label class="l">Location</label><input id="fL" value="${esc(t.loc)}"></div></div>
+ <label class="l">Details</label><textarea id="fX" rows="3">${esc(t.desc)}</textarea>
+ ${id?`<label class="l">Updates & notes</label><div>${(t.notes||[]).slice().reverse().map(n=>`<div class="note">${esc(n.text)}<br><small>${esc(n.u)} · ${fmt(n.t)}</small></div>`).join('')||'<p class="hint">No updates yet.</p>'}</div><div class="row"><input id="fN" placeholder="Add an update (e.g. part ordered, PO 4521)"><button class="b sm" id="fNb" style="flex:0 0 auto">Add</button></div><p class="hint">Created by ${esc(t.by)} ${fmt(t.created)} · last change by ${esc(t.upBy||t.by)} ${ago(t.updated||t.created)}</p>`:''}`,
+ `${id&&MEDOC.role==='admin'?'<button class="b" id="fDel" style="margin-right:auto;color:var(--bad)">Delete</button>':''}<button class="b" onclick="document.getElementById('dlg').close()">Cancel</button><button class="b pri" id="fSave">${id?'Save':'Add task'}</button>`);
+ $('dlg').oncancel=null;
+ $('fSave').onclick=async()=>{const title=$('fT').value.trim();if(!title){$('fT').focus();return}
+  const d={title,status:$('fS').value,pri:$('fP').value,owner:$('fO').value,cat:$('fC').value,due:$('fD').value,asset:$('fA').value.trim(),loc:$('fL').value.trim(),desc:$('fX').value.trim(),updated:now(),upBy:ME};
+  const nid=id||rid();if(!id){d.created=now();d.by=ME;d.notes=[]}
+  const nt=$('fN')&&$('fN').value.trim();const notes=(id?TASKS[id].notes||[]:[]).slice();
+  if(id&&TASKS[id].status!==d.status)notes.push({t:now(),u:ME,text:'Status → '+ST[d.status]});if(nt)notes.push({t:now(),u:ME,text:nt});d.notes=notes;
+  $('dlg').close();await track(FBX.set('tasks/'+nid,d,true));toast(id?'Saved':'Task added')};
+ if($('fNb'))$('fNb').onclick=async()=>{const v=$('fN').value.trim();if(!v)return;const n=(TASKS[id].notes||[]).concat({t:now(),u:ME,text:v});await track(FBX.set('tasks/'+id,{notes:n,updated:now(),upBy:ME},true));openTask(id)};
+ if($('fDel'))$('fDel').onclick=async()=>{if(!confirm('Delete this task for everyone?'))return;$('dlg').close();await track(FBX.del('tasks/'+id));toast('Deleted')};
+ setTimeout(()=>$('fT').focus(),50)}
+async function setStatus(id,s){const t=TASKS[id];if(!t||t.status===s)return;const n=(t.notes||[]).concat({t:now(),u:ME,text:'Status → '+ST[s]});await track(FBX.set('tasks/'+id,{status:s,notes:n,updated:now(),upBy:ME,...(s==='done'?{doneAt:now()}:{})},true))}
+document.addEventListener('click',e=>{const c=e.target.closest('.task,tr[data-id]');if(c&&c.dataset.id)openTask(c.dataset.id)});
+$('fab').onclick=()=>openTask(null);
+/* ---------- drawing ---------- */
+function draw(){if(!READY)return;const L=list();
+ if(TAB==='dash')drawDash(L);if(TAB==='board')drawBoard(L);if(TAB==='list')drawList(L);if(TAB==='ho')drawHo(L);if(TAB==='me')$('meInfo').textContent='Signed in as '+ME+(MEDOC.role==='admin'?' (admin)':'')}
+function drawDash(L){const wk=Date.now()-7*864e5;const c=s=>L.filter(t=>t.status===s).length;
+ const K=[['To start',c('todo'),'var(--todo)','todo'],['Ongoing',c('doing'),'var(--doing)','doing'],['On hold / waiting',c('blocked'),'var(--block)','blocked'],['Overdue',L.filter(overdue).length,'var(--bad)','od'],['Done this week',L.filter(t=>t.status==='done'&&new Date(t.doneAt||t.updated)>wk).length,'var(--done)','done']];
+ $('kpis').innerHTML=K.map(k=>`<div class="kpi" style="--c:${k[2]}" data-k="${k[3]}"><b>${k[1]}</b><span>${k[0]}</span></div>`).join('');
+ const pr={High:0,Medium:1,Low:2};const att=L.filter(t=>t.status!=='done'&&(overdue(t)||t.status==='blocked'||(t.pri==='High'&&t.status==='todo')||!t.owner)).sort((a,b)=>overdue(b)-overdue(a)||pr[a.pri]-pr[b.pri]);
+ $('attn').innerHTML=att.slice(0,8).map(taskCard).join('')||'<div class="empty">Nothing urgent 🎉</div>';
+ $('ongoing').innerHTML=L.filter(t=>t.status==='doing').sort((a,b)=>pr[a.pri]-pr[b.pri]).map(taskCard).join('')||'<div class="empty">Nothing in progress.</div>';
+ const P=[...new Set(people().concat(L.map(t=>t.owner).filter(Boolean)))];
+ $('load').innerHTML=P.map(p=>{const m=L.filter(t=>t.owner===p);const n=s=>m.filter(t=>t.status===s).length;const tot=m.length;if(!tot)return'';
+  return`<div style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><b style="flex:0 0 auto">${esc(p)}</b><span class="hint" style="flex:0 0 auto">${n('todo')} to start · ${n('doing')} ongoing · ${n('blocked')} on hold · ${n('done')} done</span></div><div class="bar">${['todo','doing','blocked','done'].map(s=>`<i style="width:${100*n(s)/tot}%;background:${STC[s]}"></i>`).join('')}</div></div>`}).join('')||'<div class="empty">No tasks yet.</div>';
+ const H=Object.values(HOS).sort((a,b)=>b.at.localeCompare(a.at))[0];
+ $('lastHo').innerHTML=H?`<div class="note" style="white-space:pre-wrap">${esc(H.text)}<br><small>${esc(H.by)} · ${esc(H.shift)} · ${fmt(H.at)}</small></div>`:'<div class="empty">No handover yet.</div>';
+ const F=L.flatMap(t=>(t.notes||[]).map(n=>Object.assign({task:t.title,id:t.id},n))).concat(L.map(t=>({t:t.created,u:t.by,text:'created',task:t.title,id:t.id}))).filter(x=>x.t).sort((a,b)=>b.t.localeCompare(a.t)).slice(0,12);
+ $('feed').innerHTML=F.map(x=>`<div><b>${esc((x.u||'').split(' ')[0])}</b> · ${esc(x.text)} – <a href="#" onclick="return false" data-open="${x.id}">${esc(x.task)}</a><br><small>${ago(x.t)}</small></div>`).join('')||'<div class="empty">No activity yet.</div>'}
+$('kpis').onclick=e=>{const k=e.target.closest('.kpi');if(!k)return;show('list');$('lSt').value=k.dataset.k;drawList(list())};
+$('feed').onclick=e=>{const a=e.target.closest('[data-open]');if(a)openTask(a.dataset.open)};
+function fillSel(id,first,arr,val){const el=$(id);const v=el.value;el.innerHTML=`<option value="">${first}</option>`+arr.map(x=>Array.isArray(x)?`<option value="${esc(x[0])}">${esc(x[1])}</option>`:`<option>${esc(x)}</option>`).join('');el.value=val??v}
+function drawBoard(L){fillSel('bOwner','Everyone',people());fillSel('bCat','All categories',CAT);const o=$('bOwner').value,c=$('bCat').value,q=$('bQ').value.toLowerCase();
+ const F=L.filter(t=>(!o||t.owner===o)&&(!c||t.cat===c)&&(!q||[t.title,t.asset,t.loc,t.desc].join(' ').toLowerCase().includes(q)));
+ $('board').innerHTML=Object.entries(ST).map(([k,v])=>{const T=F.filter(t=>t.status===k).sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));return`<div class="colm" data-col="${k}"><h4><span style="color:${STC[k]}">● ${v}</span><span class="pill">${T.length}</span></h4>${T.slice(0,k==='done'?30:200).map(taskCard).join('')}</div>`}).join('')}
+['bOwner','bCat','bQ'].forEach(i=>$(i).addEventListener('input',()=>drawBoard(list())));
+let DRAG=null;$('board').addEventListener('dragstart',e=>{const t=e.target.closest('.task');if(t)DRAG=t.dataset.id});
+$('board').addEventListener('dragover',e=>{const c=e.target.closest('.colm');if(c){e.preventDefault();c.classList.add('drop')}});
+$('board').addEventListener('dragleave',e=>{const c=e.target.closest('.colm');if(c)c.classList.remove('drop')});
+$('board').addEventListener('drop',e=>{const c=e.target.closest('.colm');if(c&&DRAG){e.preventDefault();c.classList.remove('drop');setStatus(DRAG,c.dataset.col);DRAG=null}});
+function drawList(L){fillSel('lSt','All statuses',[...Object.entries(ST),['od','Overdue']]);fillSel('lOwner','Everyone',people());fillSel('lPri','Any priority',PRI);
+ const q=$('lQ').value.toLowerCase(),s=$('lSt').value,o=$('lOwner').value,p=$('lPri').value;
+ const F=L.filter(t=>(!s||(s==='od'?overdue(t):t.status===s))&&(!o||t.owner===o)&&(!p||t.pri===p)&&(!q||[t.title,t.asset,t.loc,t.desc,t.cat].join(' ').toLowerCase().includes(q))).sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));
+ $('lBody').innerHTML=F.map(t=>`<tr data-id="${t.id}"><td><b>${esc(t.title)}</b><br><span class="hint">${esc(t.cat)}</span></td><td><span class="pill s-${t.status}">${ST[t.status]}</span></td><td><span class="pill p-${t.pri}">${t.pri}</span></td><td>${esc(t.owner||'—')}</td><td class="${overdue(t)?'od':''}">${esc(t.due||'')}</td><td>${esc([t.asset,t.loc].filter(Boolean).join(' · '))}</td><td class="hint">${ago(t.updated||t.created)} · ${esc((t.upBy||t.by||'').split(' ')[0])}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No tasks match.</td></tr>'}
+['lQ','lSt','lOwner','lPri'].forEach(i=>$(i).addEventListener('input',()=>drawList(list())));
+function drawHo(L){const H=Object.entries(HOS).map(([id,h])=>Object.assign({id},h)).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,40);
+ $('hoList').innerHTML=H.map(h=>`<div class="card"><div class="row" style="justify-content:space-between"><b style="flex:0 0 auto">${esc(h.by)} · ${esc(h.shift)}</b><span class="hint" style="flex:0 0 auto">${fmt(h.at)}</span></div><div style="white-space:pre-wrap;margin:8px 0">${esc(h.text)}</div>${(h.open||[]).length?`<div class="hint"><b>Open tasks at handover:</b></div>`+h.open.map(o=>`<div class="hint">• [${esc(ST[o.s]||o.s)}] ${esc(o.t)}${o.o?' – '+esc(o.o):''}</div>`).join(''):''}</div>`).join('')||'<div class="card empty">No handovers yet.</div>'}
+$('hoSave').onclick=async()=>{const text=$('hoText').value.trim();if(!text)return toast('Write something first');
+ const open=list().filter(t=>t.status!=='done'&&(t.owner===ME||!t.owner)).map(t=>({t:t.title,s:t.status,o:t.owner||''}));
+ await track(FBX.set('handovers/'+rid(),{by:ME,at:now(),shift:$('hoShift').value,text,open}));$('hoText').value='';toast('Handover saved – everyone can see it')};
+/* ---------- account / export ---------- */
+$('signOut').onclick=async()=>{await FBX.signOut();location.reload()};
+$('pwChange').onclick=()=>{dialog('Change my password','<label class="l">Current password</label><input type="password" id="p0"><label class="l">New password (6+ characters)</label><input type="password" id="p1">','<button class="b pri" id="pGo">Change</button>');
+ $('pGo').onclick=async()=>{if($('p1').value.length<6)return toast('At least 6 characters');try{await FBX.changePw($('p0').value,$('p1').value);$('dlg').close();toast('Password changed')}catch(e){toast('Not changed: '+(e.code||e.message))}}};
+$('xls').onclick=()=>{const rows=[['Task','Status','Priority','Owner','Category','Due','Asset','Location','Details','Created by','Created','Last update','Updates']].concat(list().map(t=>[t.title,ST[t.status],t.pri,t.owner,t.cat,t.due,t.asset,t.loc,t.desc,t.by,fmt(t.created),fmt(t.updated),(t.notes||[]).map(n=>fmt(n.t)+' '+n.u+': '+n.text).join('\n')]));
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='Biomed_endorsement_'+today()+'.csv';a.click()};
+/* ---------- tabs ---------- */
+function show(t){TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);draw()}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)};
+setInterval(()=>{if(TAB==='dash')draw()},60000);
+window.__E={get TASKS(){return TASKS}};
+boot();
+}
+</script>
+</body></html>
