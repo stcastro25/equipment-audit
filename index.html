@@ -197,7 +197,7 @@ async function boot() {
   const auth = au.getAuth(app);
   try { await au.setPersistence(auth, au.browserLocalPersistence); } catch (e) {}
   let db;
-  try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
+  try { db = fs.initializeFirestore(app, { experimentalForceLongPolling: true, localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
   catch (e) { db = fs.getFirestore(app); }
   const ref = p => fs.doc(db, ...p.split('/'));
   const authReady = new Promise(res => { const u = au.onAuthStateChanged(auth, x => { u(); res(x); }); });
@@ -510,7 +510,8 @@ async function boot(){status();await fbReady();
  for(;;){
   if(!u){try{ROSTER=await FBX.get('public/roster')}catch(e){fatal('Can’t reach the online database',esc(friendlyErr(e)),true);return}
    if(!ROSTER||!(ROSTER.users||[]).length)await bootstrapDlg();else await signInDlg(msg);u=FBX.user();if(!u)continue}
-  try{MEDOC=await FBX.get('users/'+u.uid)}catch(e){MEDOC=null}
+  let rdErr=null;try{MEDOC=await FBX.get('users/'+u.uid)}catch(e){MEDOC=null;rdErr=e}
+  if(rdErr){await FBX.signOut();u=null;msg='Signed in, but the database could not be reached from this network ('+((rdErr&&(rdErr.code||rdErr.message))||'error')+'). Try again, or try on mobile data.';continue}
   if(!MEDOC||!MEDOC.active){await FBX.signOut();u=null;msg='This account isn’t active any more. Ask Aasief or Seth for a new one-time password.';continue}
   break}
  UID=u.uid;ME.id=MEDOC.name;
