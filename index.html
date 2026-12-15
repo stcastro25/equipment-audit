@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00463c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Audit">
+<title>Equipment Audit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a ward-round audit tool – calm, exact, built for one thumb
+   IDEA: the biomed audit tag – a list of tags to work through, one tag open at a time with four big tick boxes
+   PICTURE: the open asset card (four large answer rows + "All OK & next"), with the progress band above the list
+   COLOUR and TYPE: deep green #00463c band, white cards, lime-white #e6f5c8 for done, coral #ff6f59 for problems; Inter Tight + Inter
+   LAYOUT: phone – slim top band, sticky search, compact rows, full-screen asset sheet, bottom tabs; desktop – list left, asset panel right */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7f5,#0b1512);--card:light-dark(#ffffff,#13211d);--ink:light-dark(#10231e,#e3eee9);--mut:light-dark(#5d6f69,#93a8a1);
+--line:light-dark(#d9e3df,#22352f);--band:#00463c;--lime:#e6f5c8;--ok:light-dark(#e6f5c8,#1d3a1c);--okInk:light-dark(#2d5a12,#cdeeb0);
+--bad:#ff6f59;--badSoft:light-dark(#ffe4df,#40201b);--badInk:light-dark(#a3301f,#ffb4a8);--mid:light-dark(#fff1c7,#3a3215);--midInk:light-dark(#6b5200,#ffe08a);
+--go:#00875a;--navH:64px;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:calc(var(--navH) + var(--sb))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{touch-action:manipulation}
+/* top band */
+.band{position:sticky;top:0;z-index:30;background:var(--band);color:#fff;padding:calc(8px + var(--st)) max(4vw,14px) 8px}
+.bt{display:flex;align-items:center;gap:10px}
+.bt h1{font:800 19px/1.1 "Inter Tight",Inter,sans-serif;margin:0;flex:1}
+.bt h1 small{display:block;font:500 12px Inter,sans-serif;color:#a8d1c4;margin-top:2px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.12);white-space:nowrap}
+.pill.warn{background:var(--bad);color:#2a0a05}
+.ub{min-width:44px;min-height:40px;padding:4px 12px;border-radius:10px;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-weight:700;cursor:pointer;white-space:nowrap}
+.ub:disabled{opacity:.35}
+.prog{display:flex;align-items:center;gap:10px;margin-top:8px}
+.bar{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}.bar .o{background:var(--lime)}.bar .x{background:var(--bad)}.bar .p{background:#ffd666}
+.prog b{font:800 16px "Inter Tight",sans-serif;white-space:nowrap}.prog span{font-size:12px;color:#cfe5dd;white-space:nowrap}
+/* nav: bottom on phones, top on desktop */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:var(--sb);height:calc(var(--navH) + var(--sb))}
+nav.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--mut);cursor:pointer}
+nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-selected=true]{color:var(--band)}
+:root[data-theme=dark] nav.tabs button[aria-selected=true]{color:#9fe0c4}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) nav.tabs button[aria-selected=true]{color:#9fe0c4}}
+main{max-width:1280px;margin:0 auto;padding:0 max(3vw,12px) 24px}
+section>h2{font:800 24px/1.1 "Inter Tight",sans-serif;margin:16px 0 4px}
+h3{font-size:16px;margin:20px 0 8px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 12px}
+/* search bar */
+.sbar{position:sticky;top:var(--bandH,96px);z-index:20;background:var(--bg);padding:10px 0 6px;display:flex;gap:8px}
+.sbar input{flex:1;min-height:48px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
+.ib{flex:none;width:48px;height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;position:relative}
+.ib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib .dot{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--bad)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--go) 40%,transparent);outline-offset:1px;border-color:var(--go)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:38px;padding:6px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+.chip b{font-weight:700;margin-left:5px}
+.chip.x::after{content:" ✕";font-weight:700}
+.walk{display:flex;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:2px 0 10px;font-size:14px}
+.walk .t{flex:1}.walk b{display:block;font-size:15px}
+/* list rows */
+.list{display:grid;gap:6px}
+.r{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-left:6px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;min-height:64px}
+.r.s-ok{border-left-color:#8fcf4f}.r.s-issue{border-left-color:var(--bad)}.r.s-prog{border-left-color:#ffd666}
+.r.sel{border-color:var(--go);box-shadow:0 0 0 2px var(--go)}
+.r .tx{flex:1}
+.r .id{font:700 15px/1.2 "Inter Tight",sans-serif;word-break:break-all}
+.r .nm{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{display:flex;gap:4px;flex:none}
+.dots i{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font:700 11px Inter,sans-serif;font-style:normal;background:var(--bg);color:var(--mut)}
+.dots i.y{background:var(--ok);color:var(--okInk)}.dots i.y2{background:var(--ok);color:var(--okInk);opacity:.55}.dots i.n{background:var(--badSoft);color:var(--badInk)}.dots i.m{background:var(--mid);color:var(--midInk)}
+.chev{color:var(--mut);font-size:20px;flex:none}
+.more{text-align:center;margin:14px 0}
+.empty{padding:30px;text-align:center;color:var(--mut);border:1.5px dashed var(--line);border-radius:14px;background:var(--card)}
+.legend{font-size:12px;color:var(--mut);margin:8px 2px 0}
+/* asset sheet */
+.sheet{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s ease;visibility:hidden}
+.sheet.open{transform:none;visibility:visible}
+.sh{display:flex;align-items:center;gap:8px;padding:calc(8px + var(--st)) 12px 8px;background:var(--band);color:#fff}
+.sh .pos{flex:1;text-align:center;font-size:14px;color:#fff;font-weight:600;line-height:1.2}.sh .pos small{display:block;font-size:11px;font-weight:500;color:#a8d1c4}
+.sh .ub{min-width:48px;min-height:44px;font-size:18px}
+.sb{flex:1;overflow:auto;padding:14px 16px 20px;-webkit-overflow-scrolling:touch}
+.sf{display:flex;gap:8px;padding:10px 12px calc(10px + var(--sb));background:var(--card);border-top:1px solid var(--line)}
+.sf .btn{flex:1;min-height:54px;font-size:16px}
+.sf .btn.go{flex:2}
+.aid{font:800 22px/1.15 "Inter Tight",sans-serif;word-break:break-all;margin:0}
+.anm{color:var(--mut);margin:2px 0 8px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.tag{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+.tag.bad{background:var(--badSoft);color:var(--badInk);border-color:transparent}.tag.ok{background:var(--ok);color:var(--okInk);border-color:transparent}
+.st{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap;background:var(--card);color:var(--mut);border:1px solid var(--line)}
+.st.ok{background:var(--ok);color:var(--okInk);border-color:transparent}.st.issue{background:var(--badSoft);color:var(--badInk);border-color:transparent}.st.prog{background:var(--mid);color:var(--midInk);border-color:transparent}
+.q{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px;margin:0 0 10px}
+.q>b{display:block;font-size:15px;margin:0 0 8px}
+.q>b small{font-weight:500;color:var(--mut)}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;min-height:52px;border:1.5px solid var(--line);border-radius:11px;background:var(--bg);font-size:15px;font-weight:700;cursor:pointer;padding:4px 6px}
+.seg button[aria-pressed=true].y{background:var(--ok);color:var(--okInk);border-color:#8fcf4f}
+.seg button[aria-pressed=true].n{background:var(--badSoft);color:var(--badInk);border-color:var(--bad)}
+.seg button[aria-pressed=true].m{background:var(--mid);color:var(--midInk);border-color:#e8c440}
+.q input,.q textarea,.fld{width:100%;min-height:48px;margin-top:8px;padding:10px 12px;border:1.5px solid var(--line);border-radius:11px;background:var(--bg);font-size:16px}
+.q textarea{min-height:80px;resize:vertical;margin-top:0}
+.hint{font-size:12px;color:var(--mut);margin-top:6px}
+.af{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mut);margin-top:6px;flex-wrap:wrap}
+.lnk{background:none;border:0;padding:6px 2px;color:var(--go);font-weight:600;font-size:14px;cursor:pointer;text-decoration:underline}
+/* generic */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:8px 16px;border-radius:12px;border:1.5px solid var(--ink);background:var(--card);font-weight:700;cursor:pointer;color:var(--ink);text-decoration:none}
+.btn.go{background:var(--band);border-color:var(--band);color:#fff}.btn.sm{min-height:38px;padding:4px 12px;font-size:14px}
+.btn.ghost{border-color:var(--line)}.btn.bad{border-color:var(--bad);color:var(--badInk)}
+.btn:disabled{opacity:.45}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 16px}
+.kpi{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;text-align:left;min-height:76px}
+.kpi b{display:block;font:800 28px/1 "Inter Tight",sans-serif}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.bad b{color:var(--badInk)}.kpi.ok b{color:var(--okInk)}
+.dl{display:grid;gap:6px}
+.dr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left;width:100%}
+.dr b{font-size:15px}.dr .n{font-size:13px;color:var(--mut);text-align:right;white-space:nowrap}
+.dr .mini{grid-column:1/-1}.dr .sm2{grid-column:1/-1;font-size:12px;color:var(--mut)}
+.mini{height:8px;border-radius:99px;background:var(--bg);overflow:hidden;display:flex}
+.mini i{display:block;height:100%}.mini .o{background:#8fcf4f}.mini .x{background:var(--bad)}.mini .p{background:#ffd666}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border-radius:12px;overflow:hidden}
+th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:9px 8px;border-bottom:1.5px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.card h3{margin-top:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row .btn{flex:1 1 160px}
+.note{padding:10px 12px;border-radius:10px;font-size:14px;margin:10px 0;background:var(--ok);color:var(--okInk)}
+.note.bad{background:var(--badSoft);color:var(--badInk)}.note.mid{background:var(--mid);color:var(--midInk)}.note:empty{display:none}
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,30,25,.5)}
+.dh{padding:16px;border-bottom:1px solid var(--line);font-weight:800;font-size:18px}.db{padding:14px 16px;max-height:65vh;overflow:auto}.df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.df .btn{flex:1 1 120px}
+label.f{display:block;margin:0 0 12px}label.f span{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+label.f input,label.f select{width:100%;min-height:48px;padding:10px 12px;border:1.5px solid var(--line);border-radius:11px;background:var(--bg);font-size:16px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);margin:0 0 6px;cursor:pointer;text-align:left;font-weight:600}
+.opt[aria-pressed=true]{border-color:var(--go);background:var(--ok);color:var(--okInk)}
+.opt span{flex:1}.opt small{color:var(--mut);font-weight:500}
+.toast{position:fixed;left:50%;bottom:calc(var(--navH) + var(--sb) + 12px);transform:translateX(-50%);z-index:80;background:#10231e;color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;display:flex;gap:12px;align-items:center;max-width:94vw;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.sheet.open~.toast,body.sheetOpen .toast{bottom:calc(84px + var(--sb))}
+.toast button{background:none;border:0;color:var(--lime);font-weight:700;cursor:pointer;text-decoration:underline;min-height:36px}
+.logl{display:grid;gap:8px}
+.le{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px}
+.le .t{color:var(--mut);font-size:12px}.le.x{opacity:.55}.le.x .ch{text-decoration:line-through}
+.ch s{color:var(--badInk)}.ch ins{text-decoration:none;color:var(--okInk);font-weight:600}
+.loading{padding:40px;text-align:center;color:var(--mut)}
+.small{font-size:13px}
+.ph{display:none}
+/* desktop: top tabs, list + side panel */
+@media(min-width:1000px){
+ body{padding-bottom:0}
+ nav.tabs{position:static;display:flex;gap:2px;height:auto;background:none;border:0;padding:0;margin-top:8px}
+ nav.tabs button{flex-direction:row;gap:8px;font-size:15px;color:#cfe5dd;padding:9px 14px;border-radius:10px 10px 0 0;min-height:42px}
+ nav.tabs button[aria-selected=true],:root nav.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)!important}
+ nav.tabs svg{width:18px;height:18px}
+ .band{padding-bottom:0}
+ .split{display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:18px;align-items:start}
+ .sheet{inset:auto;position:sticky;top:calc(var(--bandH,140px) + 10px);transform:none;visibility:visible;height:calc(100vh - var(--bandH,140px) - 24px);border:1.5px solid var(--line);border-radius:16px;overflow:hidden;margin-top:10px;transition:none}
+ .sheet .sh{padding-top:8px}
+ .ph{display:grid;place-items:center;text-align:center;color:var(--mut);flex:1;padding:30px}
+ .toast{bottom:20px}
+}
+@media(max-width:999px){.split{display:block}.dsk{display:none!important}}
+@media(max-width:420px){.dots i{width:20px;height:22px;font-size:10px}.r{padding:8px 10px;gap:8px}.bt h1 small{display:none}}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+</style>
+<script>if('serviceWorker' in navigator&&/^https:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+<script>
+/* ===== Firebase project settings – filled in once (safe to be public: access is controlled by logins + security rules) ===== */
+window.FIREBASE_CONFIG = {"apiKey":"AIzaSyDO-ExsJJiUpiomn3TjbHLMxoP0O4MBhIo","authDomain":"mair-equipment-audit.firebaseapp.com","projectId":"mair-equipment-audit","storageBucket":"mair-equipment-audit.firebasestorage.app","messagingSenderId":"858188173440","appId":"1:858188173440:web:030092fdd35754942f5665"};
+</script>
+<script type="module">
+/* Thin connection layer between the app and Google Firebase (login + live database). */
+const CFG = window.FIREBASE_CONFIG;
+const V = '10.12.2', G = 'https://www.gstatic.com/firebasejs/' + V + '/';
+async function boot() {
+  if (!CFG || !CFG.apiKey) { window.FBX_ERR = 'noconfig'; return; }
+  const { initializeApp, deleteApp } = await import(G + 'firebase-app.js');
+  const au = await import(G + 'firebase-auth.js');
+  const fs = await import(G + 'firebase-firestore.js');
+  const app = initializeApp(CFG);
+  const auth = au.getAuth(app);
+  try { await au.setPersistence(auth, au.browserLocalPersistence); } catch (e) {}
+  let db;
+  try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
+  catch (e) { db = fs.getFirestore(app); }
+  const ref = p => fs.doc(db, ...p.split('/'));
+  const authReady = new Promise(res => { const u = au.onAuthStateChanged(auth, x => { u(); res(x); }); });
+  const wrap = d => d.exists() ? d.data() : null;
+  window.FBX = {
+    authReady: async () => { const u = await authReady; return auth.currentUser ? { uid: auth.currentUser.uid, email: auth.currentUser.email } : (u ? { uid: u.uid, email: u.email } : null); },
+    user: () => auth.currentUser ? { uid: auth.currentUser.uid, email: auth.currentUser.email } : null,
+    signIn: (e, p) => au.signInWithEmailAndPassword(auth, e, p).then(c => ({ uid: c.user.uid, email: c.user.email })),
+    signOut: () => au.signOut(auth),
+    createSelf: (e, p) => au.createUserWithEmailAndPassword(auth, e, p).then(c => c.user.uid),
+    createUser: async (e, p) => {               /* make an account for someone else without signing out of yours */
+      const a2 = initializeApp(CFG, 'sec' + Date.now() + Math.random().toString(36).slice(2));
+      try { const a2u = au.getAuth(a2); const c = await au.createUserWithEmailAndPassword(a2u, e, p); const uid = c.user.uid; await au.signOut(a2u); return uid; }
+      finally { try { await deleteApp(a2); } catch (_) {} }
+    },
+    setPw: p => au.updatePassword(auth.currentUser, p),
+    changePw: async (oldPw, newPw) => { const u = auth.currentUser; await au.reauthenticateWithCredential(u, au.EmailAuthProvider.credential(u.email, oldPw)); await au.updatePassword(u, newPw); },
+    get: async p => { try { return wrap(await fs.getDocFromServer(ref(p))); } catch (e) { if (e && /permission/.test(e.code || '')) throw e; return wrap(await fs.getDoc(ref(p))); } },
+    set: (p, d, merge) => fs.setDoc(ref(p), d, merge ? { merge: true } : {}),
+    update: (p, d) => fs.updateDoc(ref(p), d),
+    del: p => fs.deleteDoc(ref(p)),
+    append: (p, base, entries) => fs.setDoc(ref(p), Object.assign({}, base, { entries: fs.arrayUnion(...entries) }), { merge: true }),
+    onDoc: (p, cb, err) => fs.onSnapshot(ref(p), s => cb(wrap(s)), err),
+    onQuery: (coll, cb, err) => fs.onSnapshot(fs.collection(db, coll), s => cb(s.docChanges().map(c => ({ type: c.type, id: c.doc.id, data: c.doc.data() }))), err),
+    list: async (coll, o = {}) => { const c = []; if (o.order) c.push(fs.orderBy(...o.order)); if (o.limit) c.push(fs.limit(o.limit));
+      const s = await fs.getDocs(fs.query(fs.collection(db, coll), ...c)); return s.docs.map(d => ({ id: d.id, data: d.data() })); }
+  };
+}
+boot().catch(e => { window.FBX_ERR = 'load: ' + (e && e.message || e); }).finally(() => { window.FBX_DONE = 1; dispatchEvent(new Event('fbx')); });
+</script>
+</head>
+<body>
+<header class="band" id="band">
+ <div class="bt">
+  <h1>Equipment Audit<small>Biomed · Mediclinic Airport Road<span id="who"></span></small></h1>
+  <span class="pill" id="save">Connecting…</span><button class="pill" id="online" hidden style="border:0;cursor:pointer"></button>
+  <button class="ub" id="undo" disabled title="Undo your last change (Ctrl+Z)" aria-label="Undo">↶ Undo</button>
+ </div>
+ <div class="prog"><div class="bar" id="pbar"></div><b id="ppct">0%</b><span id="ptxt" class="dsk"></span></div>
+ <nav class="tabs" role="tablist">
+  <button data-tab="audit" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Audit</button>
+  <button data-tab="dash"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progress</button>
+  <button data-tab="log"><svg viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>History</button>
+  <button data-tab="data"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</button>
+ </nav>
+</header>
+<main>
+<div id="banner"></div>
+
+<section id="t-audit">
+ <div class="split">
+  <div>
+   <div class="sbar">
+    <input type="search" id="q" placeholder="Search or scan asset ID, name…" autocomplete="off" enterkeyhint="search" aria-label="Search assets">
+    <button class="ib" id="scan" hidden aria-label="Scan barcode"><svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg></button>
+    <button class="ib" id="filt" aria-label="Filter by department and result"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg><span class="dot" id="fdot" hidden></span></button>
+   </div>
+   <div class="chips" id="quick"></div>
+   <div id="walk"></div>
+   <div class="list" id="cards"><div class="loading">Loading the equipment list…</div></div>
+   <div class="more"><button class="btn ghost" id="moreBtn" hidden>Show more</button></div>
+   <p class="legend">Boxes: <b>P</b> PPM · <b>L</b> in department · <b>F</b> file · <b>R</b> registered. Green = OK, red = problem, yellow = moved / N/A, grey = not checked.</p>
+  </div>
+  <aside class="sheet" id="sheet" aria-label="Asset check">
+   <div class="sh"><button class="ub" id="shClose" aria-label="Back to list">✕</button><button class="ub" id="shUndo" aria-label="Undo" disabled>↶</button><span class="pos"><span id="shPos"></span><small id="shSave"></small></span><button class="ub" id="shPrev" aria-label="Previous asset">‹</button><button class="ub" id="shNext" aria-label="Next asset">›</button></div>
+   <div class="sb" id="shBody"></div>
+   <div class="ph" id="shPh">Tap an asset on the left to check it.<br>Use ‹ › or the arrow keys to move through the list.</div>
+   <div class="sf" id="shFoot"><button class="btn ghost" id="shNext2">Next ›</button><button class="btn go" id="shOk">✓ All OK &amp; next</button></div>
+  </aside>
+ </div>
+ <input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
+</section>
+
+<section id="t-dash" hidden>
+ <h2 id="dTitle">Audit progress</h2>
+ <p class="sub">Tap a number or a department to open that list.</p>
+ <div class="kpis" id="kpis"></div>
+ <h3>By department</h3>
+ <div class="dl" id="dList"></div>
+ <h3>Who did what</h3>
+ <div class="scroll"><table id="pTable"><thead><tr><th>Person</th><th>Today</th><th>Total changes</th><th>Assets</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="t-log" hidden>
+ <h2>Change history</h2>
+ <p class="sub">Every change, who made it and when. Undo any line — the undo is recorded too.</p>
+ <div class="row" style="margin-bottom:12px"><input type="search" id="lq" class="fld" placeholder="Filter by asset, field or value" style="flex:1 1 220px;margin:0"><select id="lWho" class="fld" style="flex:1 1 160px;margin:0"><option value="">Everyone</option></select></div>
+ <div class="logl" id="logl"></div>
+ <div class="more"><button class="btn ghost" id="lMore" hidden>Show more</button></div>
+</section>
+
+<section id="t-data" hidden>
+ <h2>Account, Excel &amp; backup</h2>
+ <div class="card">
+  <h3>You &amp; the team</h3>
+  <div class="note" id="fStat"></div>
+  <p class="small" id="people" style="line-height:1.7"></p>
+  <div class="row"><button class="btn ghost" id="pwChange">Change my password</button><button class="btn ghost" id="meChange">Sign out</button></div>
+ </div>
+ <div class="card" id="accCard" hidden>
+  <h3>People &amp; passwords (admins only)</h3>
+  <p class="sub">Everyone signs in with their own password. New people and password resets get a one-time password – they choose their own the first time they sign in.</p>
+  <div class="scroll"><table id="accTable"><thead><tr><th>Name</th><th>Role</th><th>Password</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="row" style="margin-top:8px"><button class="btn go" id="accTeam" hidden>Add the team</button><button class="btn ghost" id="accAdd">Add a person</button></div>
+ </div>
+ <div class="card">
+  <h3>Excel report</h3>
+  <p class="sub">The whole audit in one Excel file: every asset, the issues, totals by department and the full change log.</p>
+  <div class="row"><button class="btn go" id="xls">⬇ Download Excel report</button></div>
+ </div>
+ <div class="card">
+  <h3>Backups</h3>
+  <p class="sub">Every answer is saved online within a second – with no signal it is kept on the phone and sent as soon as it reconnects. A full backup is also saved automatically once a day; the last 60 are kept.</p>
+  <div class="row"><button class="btn" id="bkNow">Back up now</button><button class="btn ghost" id="bkDl">Download a backup file</button><label class="btn ghost adminOnly">Restore from a file<input type="file" id="bkFile" accept=".json" hidden></label></div>
+  <div class="scroll" style="margin-top:12px"><table id="bkTable"><thead><tr><th>Backup</th><th>Type</th><th>Size</th><th></th></tr></thead><tbody></tbody></table></div>
+  <p class="small" style="color:var(--mut)">Moving from the SharePoint-folder version? In that folder open <b>audit-data › backups</b>, then use “Restore from a file” here with the newest <b>backup_….json</b>. Its answers come in as changes – nothing is lost and it can be undone.</p>
+ </div>
+ <div class="card">
+  <h3>Add or update assets</h3>
+  <p class="sub">Found a machine that isn't on the list? Add it. Have a newer index? Import it — new assets are added, audit answers are never touched.</p>
+  <div class="row"><button class="btn" id="addAsset">Add an asset</button><label class="btn ghost adminOnly">Import Excel list<input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden></label></div>
+  <div class="note" id="impMsg"></div>
+ </div>
+</section>
+</main>
+
+<dialog id="dlg"><div class="dh" id="dT"></div><div class="db" id="dB"></div><div class="df" id="dF"></div></dialog>
+<div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastB" hidden>Undo</button></div>
+
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const norm=s=>String(s==null?'':s).toLowerCase();
+const now=()=>new Date().toISOString();
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmt=iso=>iso?new Date(iso).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const safe=s=>String(s||'anon').replace(/[^A-Za-z0-9_\-.~:@+]/g,'_').slice(0,120);
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const CHUNK=50;
+
+/* field definitions */
+const CHECKS=[
+ {f:'ppm',label:'PPM',opts:[['done','Done','y'],['due','Not done','n'],['na','N/A','m']]},
+ {f:'loc',label:'In dept',opts:[['yes','Yes','y'],['no','Not found','n'],['moved','Moved','m']]},
+ {f:'file',label:'File',opts:[['yes','Found','y'],['no','Missing','n']]},
+ {f:'reg',label:'Registered',opts:[['yes','Yes','y'],['no','No','n']]}];
+const FIELD_NAMES={ppm:'PPM',ppmDate:'PPM date',loc:'In department',locNote:'Found at',file:'File at location',fl2:'File location',reg:'Registered in index',notes:'Notes',dept:'Department',added:'Asset added',restore:'Restored backup',name:'Asset name',model:'Model'};
+const VAL={done:'Done',due:'Not done',na:'N/A',yes:'Yes',no:'No',moved:'Moved','':'—'};
+const vtxt=(f,v)=>(f==='ppm'||f==='loc'||f==='file'||f==='reg')?(VAL[v]||v||'—'):(v===''||v==null?'—':String(v));
+
+function deptOf(id){const p=String(id).split('-');if(p.length>=4&&/^[AM]$/i.test(p[0])){let f=p[1].toUpperCase();f=f==='GF'?'G':f.replace(/^(\d+)F$/,'$1');return p[0].toUpperCase()+'-'+f+' '+p[2].toUpperCase()}return'Unassigned'}
+const regEff=a=>a.reg||(a.fs&&a.fs!=='Not registered'?'yes':'');
+const unreg=a=>regEff(a)==='no'||(a.fs==='Not registered'&&a.reg!=='yes');
+const fileLoc=a=>a.fl2||a.fl||'';
+function result(a){const v=[a.ppm,a.loc,a.file,regEff(a)];const n=v.filter(Boolean).length;
+ const issue=a.ppm==='due'||a.loc==='no'||a.loc==='moved'||a.file==='no'||regEff(a)==='no';
+ const any=a.ppm||a.loc||a.file||a.reg;
+ if(n===4)return issue?'issue':'ok';if(issue)return'issue';return any?'prog':'none'}
+const RLAB={ok:'All OK',issue:'Issue',prog:'In progress',none:'Not started'};
+
+
+/* state */
+let ME={id:null},A=[],BY={},LOG=[],F={q:'',dept:'',st:'',quick:''},SHOW=40,LSHOW=60,HL='';
+let dbErr=false;
+let ALL=[];
+const ME_KEY='eqaudit_local_me';
+const slug=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'user';
+const myFile=()=>slug(ME.id)+'.json';
+const PEND=()=>'eqaudit_local_mine_'+slug(ME.id);
+const AUDIT_FIELDS=['ppm','ppmDate','loc','locNote','file','fl2','reg','notes','dept'];
+const TEAM=['Ribero Valsalam','Seth Castro','Aasief Sahibo'];
+const byT=(a,b)=>String(a.t).localeCompare(String(b.t))||String(a.id).localeCompare(String(b.id));
+
+/* ---------- names ---------- */
+async function names(){}
+const nm=id=>id?id+(id===ME.id?' (you)':''):'';
+
+/* ---------- toast ---------- */
+let tT;function toast(t,undoFn){$('toastT').textContent=t;$('toast').hidden=false;const b=$('toastB');b.hidden=!undoFn;b.onclick=()=>{$('toast').hidden=true;undoFn&&undoFn()};clearTimeout(tT);tT=setTimeout(()=>$('toast').hidden=true,undoFn?6000:3500)}
+function dialog(title,body,foot){$('dT').textContent=title;$('dB').innerHTML=body;$('dF').innerHTML=foot;if(!$('dlg').open)$('dlg').showModal()}
+function confirmBox(title,text,okLabel,danger){return new Promise(res=>{dialog(title,'<p>'+esc(text)+'</p>',`<button class="btn ghost" id="cN">Cancel</button><button class="btn ${danger?'bad':'go'}" id="cY">${esc(okLabel)}</button>`);
+ $('cN').onclick=()=>{$('dlg').close();res(false)};$('cY').onclick=()=>{$('dlg').close();res(true)}})}
+
+/* ---------- online database (Firebase) ---------- */
+let PENDING=0,saveErr='',lastSaved=0,READY=false,MEDOC=null,UID=null,DOCS={},UNSUB=[],RDT=null,ONLINE={};
+const LASTN='eqaudit_online_lastname';
+function fbReady(){return new Promise(res=>{if(window.FBX_DONE)return res();addEventListener('fbx',()=>res(),{once:true});setTimeout(res,25000)})}
+function friendlyErr(e){const c=(e&&e.code)||'';
+ if(/permission/.test(c))return'your account is not allowed to do that. Sign out and in again, or ask Aasief or Seth.';
+ if(/unavailable|network|offline/.test(c))return'no internet connection right now.';
+ if(/requires-recent-login/.test(c))return'please sign out and sign in again first.';
+ return(e&&e.message)||String(e)}
+function track(p){PENDING++;status();return p.then(r=>{PENDING--;saveErr='';lastSaved=Date.now();status();return r},e=>{PENDING--;saveErr=(e&&e.code)||'err';status();toast('Not saved: '+friendlyErr(e));throw e})}
+window.addEventListener('online',status);window.addEventListener('offline',status);
+window.addEventListener('beforeunload',e=>{try{flushText()}catch(_){}if(PENDING>0&&navigator.onLine){e.preventDefault();e.returnValue='Some answers are still being saved.'}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat()});
+function status(){const s=$('save');let t,c='pill';
+ if(!READY){t=window.FBX_ERR?'⚠ Not connected':'Connecting…';c='pill warn'}
+ else if(!navigator.onLine){t=PENDING?'Offline · '+PENDING+' waiting to sync':'Offline · will sync later';c='pill warn'}
+ else if(saveErr){t='⚠ Not saved';c='pill warn'}
+ else if(PENDING)t='Saving…';
+ else t='✓ Saved online';
+ s.textContent=t;s.className=c;const sh=$('shSave');if(sh)sh.textContent=t}
+const unsaved=()=>PENDING;
+window.__T={get A(){return A},get BY(){return BY},get ME(){return ME},slug,today};
+
+/* who is online (each person's app says "I'm here" every 2 minutes) */
+let BEAT=null;
+function beat(){if(!READY||!ME.id)return;FBX.set('presence/'+ME.id,{name:ME.id,at:now()},true).catch(()=>{})}
+function startBeat(){beat();clearInterval(BEAT);BEAT=setInterval(()=>{if(!document.hidden)beat()},120000)}
+function onlineNow(){return Object.values(ONLINE).filter(p=>p&&p.at&&Date.now()-new Date(p.at).getTime()<5*60000).map(p=>p.name)}
+function drawOnline(){const L=onlineNow(),el=$('online');if(el){el.hidden=L.length<1;el.textContent='👥 '+L.length+' online';el.title=L.join(', ')}if(!$('t-data').hidden)drawPeople()}
+$('online').onclick=()=>toast('Online now: '+(onlineNow().join(', ')||'only you'));
+
+/* ---------- change + log ---------- */
+function record(ents){if(!ents.length)return;for(const e of ents){ALL.push(e);if(e.f!=='_undone')LOG.unshift(Object.assign({x:false},e))}
+ const clean=JSON.parse(JSON.stringify(ents));track(FBX.append('changes/'+slug(ME.id)+'__'+today(),{user:ME.id,day:today()},clean)).catch(()=>{})}
+function change(key,patch,opts={}){const a=BY[key];if(!a)return;if(!READY){toast('Still connecting – try again in a moment.');return}const ents=[];const t=now();
+ for(const f in patch){const o=a[f]==null?'':a[f],n=patch[f];if(String(o)===String(n))continue;ents.push({id:rid(),t,u:ME.id,k:key,f,o,n,...(opts.undoOf?{ru:opts.undoOf}:{}),...(opts.restore?{rs:opts.restore}:{})})}
+ if(!ents.length)return;
+ Object.assign(a,patch,{by:ME.id,at:t});
+ record(ents);if(!opts.bulk){refreshCard(key);drawProgress();drawUndo()}
+ if(!opts.quiet&&!opts.undoOf&&!opts.bulk)toast(ents.length>1?'Saved '+ents.length+' answers for '+key:'Saved: '+(FIELD_NAMES[ents[0].f]||ents[0].f)+' → '+vtxt(ents[0].f,ents[0].n),()=>undoEntries(ents))}
+async function undoEntries(ents,ask){const byK={};for(const e of ents){const a=BY[e.k];if(!a)continue;
+  if(String(a[e.f]==null?'':a[e.f])!==String(e.n)&&ask!==false){const ok=await confirmBox('Changed again since','“'+(FIELD_NAMES[e.f]||e.f)+'” on '+e.k+' is now “'+vtxt(e.f,a[e.f])+'”. Undo anyway and set it back to “'+vtxt(e.f,e.o)+'”?','Undo anyway');if(!ok)continue}
+  (byK[e.k]=byK[e.k]||{patch:{},ids:[]}).patch[e.f]=e.o;byK[e.k].ids.push(e)}
+ for(const k in byK){change(k,byK[k].patch,{undoOf:byK[k].ids.map(e=>e.id).join(',')});
+  const marks=byK[k].ids.map(e=>{e.x=true;const l=LOG.find(z=>z.id===e.id);if(l)l.x=true;return{id:rid(),t:now(),u:ME.id,f:'_undone',target:e.id}});record(marks)}
+ if(Object.keys(byK).length)toast('Undone.');drawUndo();if(!$('t-log').hidden)drawLog()}
+function myLast(){return LOG.find(e=>e.u===ME.id&&!e.x&&!e.ru&&!e.rs&&BY[e.k]&&!['restore','added','import'].includes(e.f))}
+function drawUndo(){const e=myLast();const b=$('undo');b.disabled=!e;$('shUndo').disabled=!e;b.title=e?'Undo: '+e.k+' · '+(FIELD_NAMES[e.f]||e.f)+' → '+vtxt(e.f,e.n):'Nothing to undo'}
+$('undo').onclick=()=>{const e=myLast();if(!e)return;const grp=LOG.filter(x=>x.u===ME.id&&!x.x&&!x.ru&&x.k===e.k&&x.t===e.t);undoEntries(grp)};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('undo').click()}});
+
+/* ---------- everyone's changes, live ---------- */
+let BASE={},BASELIST=null,gotBase=false,gotChanges=false,firstDraw=false,initSnap=false;
+function setBase(d){BASELIST=d&&Array.isArray(d.assets)?d.assets:null;BASE={};if(BASELIST)for(const a of BASELIST){if(a&&a.id)BASE[a.id]=a}}
+function derive(){const all=new Map();for(const id in DOCS){const d=DOCS[id];for(const e of ((d&&d.entries)||[]))if(e&&e.id)all.set(e.id,e)}
+ ALL=[...all.values()].sort(byT);BY={};
+ for(const k in BASE){const a=Object.assign({key:k},BASE[k]);if(!a.dept)a.dept=deptOf(a.id||k);BY[k]=a}
+ const undone=new Set();
+ for(const e of ALL){if(e.f==='_undone'){undone.add(e.target);continue}
+  if(e.f==='added'){if(e.asset&&!BY[e.k]){BY[e.k]=Object.assign({key:e.k},e.asset,{added:true,by:e.u,at:e.t});if(!BY[e.k].dept)BY[e.k].dept=deptOf(e.k)}continue}
+  if(e.f==='restore'||e.f==='import')continue;
+  const a=BY[e.k];if(!a)continue;a[e.f]=e.n;a.by=e.u;a.at=e.t}
+ A=Object.values(BY).filter(a=>!a.del).sort((x,y)=>x.dept.localeCompare(y.dept)||String(x.id).localeCompare(String(y.id),undefined,{numeric:true}));
+ LOG=ALL.filter(e=>e.f!=='_undone').map(e=>Object.assign({},e,{x:undone.has(e.id)})).reverse()}
+function rerender(){if(!A.length)return;[...$('banner').children].forEach(c=>c.remove());drawDepts();drawAudit(true);drawProgress();drawUndo();if(!$('t-dash').hidden)drawDash();if(!$('t-log').hidden)drawLog();if(!$('t-data').hidden)drawPeople()}
+function schedule(){clearTimeout(RDT);RDT=setTimeout(()=>{if(!BASELIST)return;derive();rerender();status();
+ if(!firstDraw&&A.length){firstDraw=true;setTimeout(daily,5000)}},120)}
+function noteOthers(ch){if(!initSnap){initSnap=true;return}
+ for(const c of ch){const d=c.data;if(!d||d.user===ME.id)continue;const L=d.entries||[];const e=L[L.length-1];
+  if(e&&CUR&&e.k===CUR&&Date.now()-new Date(e.t).getTime()<120000)toast(e.u+' just updated '+e.k+': '+(FIELD_NAMES[e.f]||e.f)+' → '+vtxt(e.f,e.n))}}
+function listenErr(e){$('cards').innerHTML='';$('banner').innerHTML='<div class="card"><h2>Can’t open the audit</h2><p class="sub">'+esc(friendlyErr(e))+'</p><button class="btn go" onclick="location.reload()">Try again</button></div>'}
+function listen(){UNSUB.forEach(u=>{try{u()}catch(e){}});UNSUB=[];
+ $('banner').innerHTML='<div class="loading">Loading the audit…</div>';
+ UNSUB.push(FBX.onDoc('assets/list',d=>{setBase(d);gotBase=true;if(!BASELIST){showSetup();return}if(gotChanges)schedule()},listenErr));
+ UNSUB.push(FBX.onQuery('changes',ch=>{for(const c of ch){if(c.type==='removed')delete DOCS[c.id];else DOCS[c.id]=c.data}gotChanges=true;noteOthers(ch);if(BASELIST)schedule()},listenErr));
+ UNSUB.push(FBX.onQuery('presence',ch=>{for(const c of ch){if(c.type==='removed')delete ONLINE[c.id];else ONLINE[c.id]=c.data}drawOnline()},()=>{}))}
+setInterval(drawOnline,60000);
+
+/* ---------- first-time list loading ---------- */
+function showSetup(){$('cards').innerHTML='';status();
+ if(!isAdmin()){$('banner').innerHTML='<div class="card"><h2>Waiting for the equipment list</h2><p class="sub">Aasief or Seth needs to load the list once. This page updates by itself as soon as they do.</p></div>';return}
+ $('banner').innerHTML=`<div class="card"><h2>Load the equipment list</h2><p class="sub">One time only. Choose the <b>assets_seed.json</b> file (the 486 assets from Equipment File Index Check), or an Excel list with a LegacyID / Asset No column. After this, everyone sees the same list.</p><label class="btn go" style="width:100%">Choose the list file…<input type="file" id="setupFile" accept=".json,.xlsx,.xls,.csv" hidden></label><div class="note" id="setupMsg"></div></div>`;
+ $('setupFile').onchange=e=>importFile(e.target.files[0],true)}
+async function seed(list){if(BASELIST)return;for(const a of list)a.dept=a.dept||deptOf(a.id);
+ await track(FBX.set('assets/list',{app:'mair-equipment-audit-online',v:1,created:now(),by:ME.id,assets:list}));
+ record([{id:rid(),t:now(),u:ME.id,k:'(list)',f:'import',o:'',n:list.length+' assets loaded'}])}
+
+/* ---------- accounts & sign-in (Firebase checks every password on Google's servers) ---------- */
+const SEED_ACC=[['Aasief Sahibo','admin'],['Seth Castro','admin'],['Ribero Valsalam','user'],['John Francis','user'],['Ajith Kumar','user'],['Yasir Ali Shaikh','user'],['Muhammad Ishtiaque','user'],['Israa Alashhab','user'],['Nithin Rai','user'],['Nezla Ziyad','user']];
+const DOMAIN='mairaudit.app';
+let ROSTER=null,LOCKDLG=false;
+$('dlg').addEventListener('cancel',e=>{if(LOCKDLG)e.preventDefault()});
+const emailFor=n=>slug(n)+'.'+Math.random().toString(36).slice(2,7)+'@'+DOMAIN;
+const acct=n=>ROSTER&&(ROSTER.users||[]).find(u=>u.name===n);
+const isAdmin=()=>!!MEDOC&&MEDOC.role==='admin';
+const otp=()=>{const c='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';const r=crypto.getRandomValues(new Uint32Array(8));for(const x of r)s+=c[x%c.length];return s};
+const pwShow=(ids)=>`<label class="small" style="display:flex;gap:6px;align-items:center;margin:-4px 0 8px"><input type="checkbox" onchange="${ids.map(i=>`document.getElementById('${i}').type=this.checked?'text':'password'`).join(';')}"> Show password</label>`;
+function newPw(title,forced){return new Promise(res=>{dialog(title,`${forced?'<p class="sub">Choose your own password – at least 6 characters. You’ll use it from now on, on any phone or PC.</p>':''}<label class="f"><span>New password</span><input type="password" id="np1" autocomplete="new-password"></label><label class="f"><span>Type it again</span><input type="password" id="np2" autocomplete="new-password"></label>${pwShow(['np1','np2'])}<div class="note bad" id="npE"></div>`,`${forced?'':'<button class="btn ghost" id="npX">Cancel</button>'}<button class="btn go" id="npGo">Save password</button>`);
+ const ok=()=>{const a=$('np1').value,b=$('np2').value;if(a.length<6){$('npE').textContent='Use at least 6 characters.';return}if(a!==b){$('npE').textContent='The two passwords don’t match.';return}res(a)};
+ $('npGo').onclick=ok;$('np2').onkeydown=e=>{if(e.key==='Enter')ok()};if($('npX'))$('npX').onclick=()=>{$('dlg').close();res(null)};setTimeout(()=>$('np1').focus(),50)})}
+function signInDlg(msg){return new Promise(res=>{LOCKDLG=true;
+ const names=(ROSTER.users||[]).map(u=>u.name).sort();
+ dialog('Sign in',`<label class="f"><span>Your name</span><select id="siN">${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select></label><label class="f"><span>Password</span><input type="password" id="siP" autocomplete="current-password"></label>${pwShow(['siP'])}<p class="small" style="color:var(--mut)">First time? Use the one-time password you were given – you’ll choose your own straight after. Forgot it? Ask Aasief or Seth for a new one.</p><div class="note bad" id="siE">${esc(msg||'')}</div>`,'<button class="btn go" id="siGo" style="width:100%">Sign in</button>');
+ const last=localStorage.getItem(LASTN);if(last&&acct(last))$('siN').value=last;
+ const go1=async()=>{const u=acct($('siN').value),pw=$('siP').value;if(!u||!pw){$('siE').textContent='Enter your password.';return}$('siGo').disabled=true;$('siGo').textContent='Signing in…';$('siE').textContent='';
+  try{await FBX.signIn(u.email,pw);localStorage.setItem(LASTN,u.name);LOCKDLG=false;$('dlg').close();res()}
+  catch(e){$('siGo').disabled=false;$('siGo').textContent='Sign in';const c=(e&&e.code)||'';
+   $('siE').textContent=/wrong-password|invalid-credential|invalid-login|user-not-found/.test(c)?'Wrong password. Ask Aasief or Seth for a new one-time password if you’ve forgotten it.':/too-many/.test(c)?'Too many tries. Wait a few minutes, then try again.':'Couldn’t sign in: '+friendlyErr(e)}};
+ $('siGo').onclick=go1;$('siP').onkeydown=e=>{if(e.key==='Enter')go1()};setTimeout(()=>$('siP').focus(),50)})}
+function bootstrapDlg(){return new Promise(res=>{LOCKDLG=true;
+ dialog('Welcome – first-time set-up',`<p class="sub">No accounts exist yet, so this creates the first <b>admin</b> account – yours. You’ll add the rest of the team straight after.</p><label class="f"><span>Your full name</span><input type="text" id="bsN" value="Aasief Sahibo"></label><label class="f"><span>Choose a password (at least 6 characters)</span><input type="password" id="bsP" autocomplete="new-password"></label><label class="f"><span>Type it again</span><input type="password" id="bsP2" autocomplete="new-password"></label>${pwShow(['bsP','bsP2'])}<div class="note bad" id="bsE"></div>`,'<button class="btn go" id="bsGo" style="width:100%">Create my admin account</button>');
+ $('bsGo').onclick=async()=>{const n=$('bsN').value.trim().replace(/\s+/g,' '),p=$('bsP').value;
+  if(n.length<3){$('bsE').textContent='Enter your full name.';return}if(p.length<6){$('bsE').textContent='Use at least 6 characters.';return}if(p!==$('bsP2').value){$('bsE').textContent='The two passwords don’t match.';return}
+  $('bsGo').disabled=true;$('bsGo').textContent='Creating…';
+  try{const email=emailFor(n);const uid=await FBX.createSelf(email,p);
+   await FBX.set('users/'+uid,{name:n,role:'admin',must:false,active:true,email});
+   await FBX.set('public/roster',{users:[{name:n,email,role:'admin'}]});
+   localStorage.setItem(LASTN,n);LOCKDLG=false;$('dlg').close();res()}
+  catch(e){$('bsGo').disabled=false;$('bsGo').textContent='Create my admin account';$('bsE').textContent='Couldn’t create it: '+friendlyErr(e)}}})}
+function fatal(title,text,retry){$('cards').innerHTML='';$('banner').innerHTML=`<div class="card"><h2>${esc(title)}</h2><p class="sub">${text}</p>${retry?'<button class="btn go" onclick="location.reload()" style="width:100%">Try again</button>':''}</div>`;status()}
+async function boot(){status();await fbReady();
+ if(window.FBX_ERR==='noconfig'){fatal('Not connected to a database yet','This copy of the app has no Firebase settings. Follow step 3 of the set-up guide (paste the <b>firebaseConfig</b> into the file), then upload it again.');return}
+ if(window.FBX_ERR||!window.FBX){fatal('Can’t reach the online database','Check the internet connection, then try again.'+(window.FBX_ERR?'<br><small>'+esc(window.FBX_ERR)+'</small>':''),true);return}
+ let u=await FBX.authReady(),msg='';
+ for(;;){
+  if(!u){try{ROSTER=await FBX.get('public/roster')}catch(e){fatal('Can’t reach the online database',esc(friendlyErr(e)),true);return}
+   if(!ROSTER||!(ROSTER.users||[]).length)await bootstrapDlg();else await signInDlg(msg);u=FBX.user();if(!u)continue}
+  try{MEDOC=await FBX.get('users/'+u.uid)}catch(e){MEDOC=null}
+  if(!MEDOC||!MEDOC.active){await FBX.signOut();u=null;msg='This account isn’t active any more. Ask Aasief or Seth for a new one-time password.';continue}
+  break}
+ UID=u.uid;ME.id=MEDOC.name;
+ if(MEDOC.must){for(;;){const np=await newPw('Choose your password',true);try{await FBX.setPw(np);await FBX.update('users/'+UID,{must:false});MEDOC.must=false;$('dlg').close();toast('Password saved. Welcome, '+ME.id.split(' ')[0]+'!');break}
+  catch(e){if(/recent-login/.test((e&&e.code)||'')){await FBX.signOut();$('dlg').close();location.reload();return}$('npE').textContent='Couldn’t save it: '+friendlyErr(e)}}}
+ READY=true;$('who').textContent=' · '+ME.id+(isAdmin()?' (admin)':'');status();listen();startBeat();
+ if(isAdmin())UNSUB.push(FBX.onDoc('public/roster',r=>{ROSTER=r;if(!$('t-data').hidden)drawAcc()},()=>{}))}
+
+/* ---------- admins: people & passwords ---------- */
+async function rosterEdit(fn){const r=(await FBX.get('public/roster'))||{users:[]};fn(r);await FBX.set('public/roster',r);ROSTER=r}
+async function createAccount(name,role){const pw=otp(),email=emailFor(name);const uid=await FBX.createUser(email,pw);
+ await FBX.set('users/'+uid,{name,role,must:true,active:true,email});
+ await rosterEdit(r=>{r.users=(r.users||[]).filter(u=>u.name!==name).concat({name,email,role})});return pw}
+async function usersOf(name){return(await FBX.list('users')).filter(d=>d.data.name===name)}
+async function drawAcc(){if(!isAdmin()){$('accCard').hidden=true;return}$('accCard').hidden=false;
+ let U=[];try{U=await FBX.list('users')}catch(e){}
+ const st={};U.forEach(d=>st[d.data.name]=d.data);const L=((ROSTER&&ROSTER.users)||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
+ $('accTable').tBodies[0].innerHTML=L.map(u=>`<tr><td>${esc(u.name)}${u.name===ME.id?' (you)':''}</td><td>${u.role==='admin'?'Admin':'User'}</td><td>${st[u.name]?(st[u.name].must?'Waiting for first sign-in':'Set'):'—'}</td><td style="white-space:nowrap"><button class="btn sm ghost" data-ar="${esc(u.name)}">New password</button> ${u.name!==ME.id?`<button class="btn sm ghost" data-ad="${esc(u.name)}">${u.role==='admin'?'Make user':'Make admin'}</button> <button class="btn sm bad" data-ax="${esc(u.name)}">Remove</button>`:''}</td></tr>`).join('');
+ const missing=SEED_ACC.filter(([n])=>!acct(n));$('accTeam').hidden=!missing.length;$('accTeam').textContent='Add the team ('+missing.length+' people)'}
+function showOtps(list){dialog(list.length>1?'One-time passwords':'One-time password for '+list[0][0],`<p class="sub">Give each person their password (in person or by message). They choose their own the first time they sign in. ${list.length>1?'Copy the list now – it isn’t shown again.':''}</p><div class="scroll"><table><tbody>${list.map(([n,p])=>`<tr><td>${esc(n)}</td><td style="font:800 18px/1.3 'Inter Tight',monospace;letter-spacing:.1em">${esc(p)}</td></tr>`).join('')}</tbody></table></div>`,'<button class="btn ghost" id="cC">Copy</button><button class="btn go" id="cN">Done</button>');
+ $('cC').onclick=()=>{const t='Equipment Audit – sign in at '+location.href.split('#')[0]+'\n'+list.map(([n,p])=>n+': '+p).join('\n');navigator.clipboard.writeText(t).then(()=>toast('Copied.'),()=>prompt('Copy this:',t))};$('cN').onclick=()=>$('dlg').close()}
+$('accTable').onclick=async e=>{if(!isAdmin())return;const r=e.target.closest('[data-ar]'),d=e.target.closest('[data-ad]'),x=e.target.closest('[data-ax]');const b=r||d||x;if(!b)return;b.disabled=true;
+ try{if(r){const n=r.dataset.ar;if(n===ME.id){$('pwChange').click();return}if(!await confirmBox('New password for '+n+'?','Their old password stops working and you get a one-time password to give them.','Make new password'))return;
+   const old=await usersOf(n);const role=(acct(n)||{}).role||'user';const pw=await createAccount(n,role);for(const o of old)await FBX.del('users/'+o.id);showOtps([[n,pw]])}
+  if(d){const n=d.dataset.ad,role=(acct(n)||{}).role==='admin'?'user':'admin';for(const o of await usersOf(n))await FBX.update('users/'+o.id,{role});await rosterEdit(R=>{const u=R.users.find(z=>z.name===n);if(u)u.role=role});toast(n+' is now '+(role==='admin'?'an admin':'a user')+'.')}
+  if(x){const n=x.dataset.ax;if(!await confirmBox('Remove '+n+'?','They can no longer sign in. Their past changes stay in the history.','Remove',true))return;for(const o of await usersOf(n))await FBX.del('users/'+o.id);await rosterEdit(R=>{R.users=R.users.filter(z=>z.name!==n)});toast(n+' removed.')}
+  drawAcc()}catch(err){toast('Couldn’t save: '+friendlyErr(err))}finally{b.disabled=false}};
+$('accAdd').onclick=()=>{if(!isAdmin())return;dialog('Add a person',`<label class="f"><span>Full name</span><input type="text" id="aaN"></label><label class="f"><span>Role</span><select id="aaR"><option value="user">User – can audit</option><option value="admin">Admin – can also manage people, import and restore</option></select></label><div class="note bad" id="aaE"></div>`,'<button class="btn ghost" id="cN">Cancel</button><button class="btn go" id="cY">Add</button>');
+ $('cN').onclick=()=>$('dlg').close();$('cY').onclick=async()=>{const n=$('aaN').value.trim().replace(/\s+/g,' ');if(n.length<3){$('aaE').textContent='Enter their full name.';return}if(acct(n)){$('aaE').textContent='That person already has an account.';return}
+  $('cY').disabled=true;try{const pw=await createAccount(n,$('aaR').value);drawAcc();showOtps([[n,pw]])}catch(err){$('cY').disabled=false;$('aaE').textContent='Couldn’t add: '+friendlyErr(err)}}};
+$('accTeam').onclick=async()=>{if(!isAdmin())return;const miss=SEED_ACC.filter(([n])=>!acct(n));if(!miss.length)return;
+ if(!await confirmBox('Add '+miss.length+' people?',miss.map(m=>m[0]).join(', ')+'. Each gets a one-time password to give them.','Add them'))return;
+ $('accTeam').disabled=true;const out=[];try{for(const [n,role] of miss){$('accTeam').textContent='Adding '+n+'…';out.push([n,await createAccount(n,role)])}}catch(err){toast('Stopped: '+friendlyErr(err))}
+ $('accTeam').disabled=false;drawAcc();if(out.length)showOtps(out)};
+$('pwChange').onclick=()=>{dialog('Change my password',`<label class="f"><span>Current password</span><input type="password" id="pc0" autocomplete="current-password"></label>${pwShow(['pc0'])}<div class="note bad" id="pcE"></div>`,'<button class="btn ghost" id="cN">Cancel</button><button class="btn go" id="cY">Next</button>');
+ $('cN').onclick=()=>$('dlg').close();$('cY').onclick=async()=>{const old=$('pc0').value;if(!old)return;const np=await newPw('Choose a new password');if(!np)return;
+  try{await FBX.changePw(old,np);$('dlg').close();toast('Password changed.')}catch(e){const c=(e&&e.code)||'';toast(/wrong-password|invalid-credential/.test(c)?'That wasn’t your current password – nothing changed.':'Couldn’t change it: '+friendlyErr(e))}}};
+
+/* ---------- AUDIT view (phone-first) ---------- */
+let SEQ=[],CUR=null;
+const isDesk=()=>matchMedia('(min-width:1000px)').matches;
+const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
+function filtered(){const q=norm(F.q).trim().split(/\s+/).filter(Boolean);
+ return A.filter(a=>{if(F.dept&&a.dept!==F.dept)return false;const r=result(a);if(F.st&&r!==F.st)return false;
+  if(F.quick==='ppm'&&a.ppm!=='due')return false;if(F.quick==='ppmq'&&a.ppm)return false;if(F.quick==='loc'&&!(a.loc==='no'||a.loc==='moved'))return false;
+  if(F.quick==='file'&&!(a.file==='no'||!fileLoc(a)))return false;if(F.quick==='reg'&&!unreg(a))return false;if(F.quick==='mine'&&a.by!==ME.id)return false;if(F.quick==='added'&&!a.added)return false;
+  if(F.quick==='todo'&&r!=='none'&&r!=='prog')return false;
+  if(q.length){const h=norm([a.id,a.name,a.model,a.dept,fileLoc(a),a.notes,a.locNote].join(' '));return q.every(w=>h.includes(w))}return true})}
+function drawDepts(){$('fdot').hidden=!(F.dept||F.st)}
+function quickChips(){const base=A.filter(a=>!F.dept||a.dept===F.dept);const cnt=fn=>base.filter(fn).length;
+ const act=[];if(F.dept)act.push(`<button class="chip x" aria-pressed="true" data-clr="dept">${esc(F.dept)}</button>`);if(F.st)act.push(`<button class="chip x" aria-pressed="true" data-clr="st">${esc(RLAB[F.st])}</button>`);
+ const Qs=[['','All',base.length],['todo','To do',cnt(a=>{const r=result(a);return r==='none'||r==='prog'})],['ppmq','PPM not checked',cnt(a=>!a.ppm)],['ppm','PPM not done',cnt(a=>a.ppm==='due')],['loc','Not in dept',cnt(a=>a.loc==='no'||a.loc==='moved')],['file','File missing',cnt(a=>a.file==='no'||!fileLoc(a))],['reg','Not registered',cnt(unreg)],['mine','Mine',cnt(a=>a.by===ME.id)],['added','Added',cnt(a=>a.added)]];
+ $('quick').innerHTML=act.join('')+Qs.filter(q=>q[0]===''||q[2]||F.quick===q[0]).map(q=>`<button class="chip" data-qk="${q[0]}" aria-pressed="${F.quick===q[0]}">${esc(q[1])}<b>${q[2]}</b></button>`).join('')}
+function drawWalk(){if(!F.dept){$('walk').innerHTML='';return}const L=A.filter(a=>a.dept===F.dept);const s=stats(L);
+ $('walk').innerHTML=`<div class="walk"><span class="t"><b>${esc(F.dept)}</b>${s.ok+s.issue} of ${s.n} audited · ${s.issue} with issues</span>${s.none+s.prog?'<button class="btn sm go" id="walkGo">Next to check ›</button>':'<span class="st ok">Department done</span>'}</div>`;
+ const g=$('walkGo');if(g)g.onclick=()=>{const seq=L.map(a=>a.key);const nx=L.find(a=>{const r=result(a);return r==='none'||r==='prog'});if(nx)openAsset(nx.key,seq)}}
+const DC={done:'y',yes:'y',due:'n',no:'n',na:'m',moved:'m'};
+function dotCls(f,a){const v=a[f];if(f==='reg'&&!v&&regEff(a)==='yes')return'y2';if(f==='file'&&!v&&!fileLoc(a))return'';return v?DC[v]||'':''}
+function row(a){const r=result(a);
+ return`<button type="button" class="r s-${r}${CUR===a.key?' sel':''}" data-k="${esc(a.key)}"><span class="tx"><span class="id">${esc(a.id)}</span><span class="nm" style="display:block">${esc([a.name,a.model].filter(Boolean).join(' · '))}</span><span class="nm" style="display:block">${esc(a.dept)}${fileLoc(a)?' · file '+esc(fileLoc(a)):' · no file location'}</span></span><span class="dots" aria-label="${RLAB[r]}">${['ppm','loc','file','reg'].map((f,i)=>`<i class="${dotCls(f,a)}">${'PLFR'[i]}</i>`).join('')}</span><span class="chev">›</span></button>`}
+let IO=null;
+function drawAudit(){if(!A.length)return;quickChips();drawWalk();drawDepts();const L=filtered();
+ $('cards').innerHTML=L.slice(0,SHOW).map(row).join('')||'<div class="empty">No assets match. Clear the search or filters.</div>';
+ const mb=$('moreBtn');mb.hidden=L.length<=SHOW;mb.textContent='Show more ('+(L.length-SHOW)+' left)';
+ if(!IO&&'IntersectionObserver' in window){IO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!$('moreBtn').hidden){SHOW+=60;drawAudit()}},{rootMargin:'400px'});IO.observe(mb)}
+ if(isDesk()||CUR){const j=CUR&&JSON.stringify(BY[CUR]||null);if(j!==LASTJ)drawSheet()}}
+function refreshCard(key){const el=document.querySelector(`.r[data-k="${CSS.escape(key)}"]`);const a=BY[key];
+ if(el&&a){const t=document.createElement('div');t.innerHTML=row(a);el.replaceWith(t.firstElementChild)}
+ if(key===CUR)drawSheet();quickChips();drawWalk()}
+
+/* asset sheet */
+const FS=a=>a.fs==='Has file'?['ok','In file index · file '+(a.fl||'')]:a.fs==='No file location'?['bad','In file index · no file location']:a.fs==='Not registered'?['bad','Not in the file index']:['',a.fs||''];
+function segH(c,a){return`<div class="seg" role="group">${c.opts.map(o=>`<button type="button" class="${o[2]}" data-f="${c.f}" data-v="${o[0]}" aria-pressed="${a[c.f]===o[0]}">${o[1]}</button>`).join('')}</div>`}
+let LASTJ='';
+function drawSheet(){const a=BY[CUR];const body=$('shBody');LASTJ=CUR?JSON.stringify(a||null):'';
+ $('shPh').hidden=!!a;body.hidden=!a;$('shFoot').hidden=!a;$('shPrev').hidden=$('shNext').hidden=!a;
+ if(!a){$('shPos').textContent=isDesk()?'':'';return}
+ const i=SEQ.indexOf(CUR);$('shPos').textContent=i>=0?(i+1)+' of '+SEQ.length:'';$('shPrev').disabled=i<=0;$('shNext').disabled=i<0||i>=SEQ.length-1;
+ const ae=document.activeElement,keep=ae&&body.contains(ae)&&ae.dataset.t;
+ const r=result(a),fs=FS(a);
+ if(keep&&body.dataset.k===CUR){/* someone is typing here: update the answers in place, never replace the box being typed in */
+  body.querySelectorAll('button[data-f]').forEach(b=>b.setAttribute('aria-pressed',a[b.dataset.f]===b.dataset.v));
+  const st=body.querySelector('.meta .st');if(st){st.className='st '+r;st.textContent=RLAB[r]}
+  body.querySelectorAll('[data-t]').forEach(n=>{if(n!==ae&&!TT[n.dataset.t]){const v=n.dataset.t==='fl2'?fileLoc(a):(a[n.dataset.t]||'');if(n.value!==v)n.value=v}});
+  footer(a,i);STALE=true;return}
+ STALE=false;body.dataset.k=CUR;
+ body.innerHTML=`<p class="aid">${esc(a.id)}</p><p class="anm">${esc([a.name,a.model].filter(Boolean).join(' · ')||'—')}</p>
+ <div class="meta"><span class="st ${r}">${RLAB[r]}</span><span class="tag">${esc(a.dept)}</span><span class="tag ${fs[0]}">${esc(fs[1])}</span>${a.row?`<span class="tag">index row ${esc(a.row)}</span>`:''}${a.added?'<span class="tag">added during audit</span>':''}</div>
+ <div class="q"><b>1 · Is the PPM done?</b>${segH(CHECKS[0],a)}${a.ppm==='done'?`<input type="date" data-t="ppmDate" value="${esc(a.ppmDate||'')}" aria-label="PPM date">`:''}</div>
+ <div class="q"><b>2 · Is it in the department?</b>${segH(CHECKS[1],a)}${a.loc==='moved'||a.loc==='no'?`<input type="text" data-t="locNote" value="${esc(a.locNote||'')}" placeholder="${a.loc==='moved'?'Where is it now?':'Where was it last seen?'}">`:''}</div>
+ <div class="q"><b>3 · Is the file in its location? ${a.fl?`<small>(index says ${esc(a.fl)})</small>`:''}</b>${segH(CHECKS[2],a)}<input type="text" data-t="fl2" inputmode="decimal" value="${esc(fileLoc(a))}" placeholder="File location, e.g. 6.1" aria-label="File location">${a.file==='yes'&&!fileLoc(a)?'<div class="hint" style="color:var(--badInk)">Type where the file is kept — without it the file still counts as missing in reports.</div>':''}</div>
+ <div class="q"><b>4 · Registered in the file index?</b>${segH(CHECKS[3],a)}${!a.reg&&regEff(a)==='yes'?'<div class="hint">Counted as Yes — it is in the index. Tap to confirm or change.</div>':''}</div>
+ <div class="q"><b>Notes</b><textarea data-t="notes" placeholder="Anything to follow up">${esc(a.notes||'')}</textarea></div>
+ <div class="af">${a.by?`Last change: ${esc(nm(a.by))} · ${esc(fmt(a.at))}`:'Not checked yet'}<button type="button" class="lnk" data-hist="1">History</button></div>`;
+ footer(a,i)}
+let STALE=false;
+function footer(a,i){const done=[a.ppm,a.loc,a.file,regEff(a)].every(Boolean);const ok=$('shOk');
+ const some=a.ppm||a.loc||a.file||a.reg;ok.textContent=done?(i<SEQ.length-1?'Done · Next ›':'Done ✓'):some?'✓ Rest OK & next':'✓ All OK & next';ok.dataset.mode=done?'next':'allok';$('shNext2').hidden=done}
+function openAsset(k,seq){SEQ=seq||(SEQ.includes(k)?SEQ:filtered().map(a=>a.key));if(!SEQ.includes(k))SEQ.unshift(k);CUR=k;drawSheet();$('shBody').scrollTop=0;
+ if(!isDesk()){$('sheet').classList.add('open');document.body.classList.add('sheetOpen');document.body.style.overflow='hidden'}
+ document.querySelectorAll('.r.sel').forEach(e=>e.classList.remove('sel'));const el=document.querySelector(`.r[data-k="${CSS.escape(k)}"]`);if(el){el.classList.add('sel');if(isDesk())el.scrollIntoView({block:'nearest'})}}
+function closeSheet(){$('shBody').dataset.k='';$('sheet').classList.remove('open');document.body.classList.remove('sheetOpen');document.body.style.overflow='';if(isDesk()){CUR=null;drawSheet();document.querySelectorAll('.r.sel').forEach(e=>e.classList.remove('sel'))}
+ else{const el=CUR&&document.querySelector(`.r[data-k="${CSS.escape(CUR)}"]`);if(el)el.scrollIntoView({block:'center'})}}
+function step(d){flushText();const i=SEQ.indexOf(CUR)+d;if(i<0||i>=SEQ.length){toast(d>0?'That was the last asset in this list.':'This is the first asset.');return}openAsset(SEQ[i]);buzz()}
+$('cards').addEventListener('click',e=>{const r=e.target.closest('.r');if(r)openAsset(r.dataset.k,filtered().map(a=>a.key))});
+$('shUndo').onclick=()=>{flushText();$('undo').click()};
+$('shClose').onclick=()=>{flushText();closeSheet()};$('shPrev').onclick=()=>step(-1);$('shNext').onclick=()=>step(1);$('shNext2').onclick=()=>step(1);
+$('shOk').onclick=()=>{const a=BY[CUR];if(!a)return;if($('shOk').dataset.mode==='allok'){const p={ppm:a.ppm||'done',loc:a.loc||'yes',file:a.file||'yes',reg:a.reg||'yes'};if(p.ppm==='done'&&!a.ppmDate)p.ppmDate=today();buzz();change(CUR,p,{quiet:true});toast('Saved '+a.id+' as checked.',()=>{const ents=LOG.filter(x=>x.k===a.key&&x.u===ME.id&&!x.x&&!x.ru&&x.t===a.at);undoEntries(ents)})}
+ if(SEQ.indexOf(CUR)<SEQ.length-1)setTimeout(()=>step(1),$('shOk').dataset.mode==='allok'?250:0)};
+const SB=$('shBody');
+SB.addEventListener('click',e=>{const a=BY[CUR];if(!a)return;const b=e.target.closest('button[data-f]');
+ if(b){buzz();const f=b.dataset.f,v=b.dataset.v;const p={[f]:a[f]===v?'':v};if(f==='ppm'&&p.ppm==='done'&&!a.ppmDate)p.ppmDate=today();change(CUR,p,{quiet:true});return}
+ if(e.target.closest('[data-hist]'))showHist(CUR)});
+const TT={};
+function commitText(k,t,v){const a=BY[k];if(!a)return;const o=t==='fl2'?fileLoc(a):(a[t]||'');if(v!==o)change(k,{[t]:v},{quiet:true})}
+SB.addEventListener('input',e=>{const t=e.target.dataset.t;if(!t)return;const k=CUR,v=e.target.value;clearTimeout(TT[t]);TT[t]=setTimeout(()=>{delete TT[t];commitText(k,t,v)},t==='ppmDate'?50:900)});
+function flushText(){const ae=document.activeElement;if(ae&&SB.contains(ae)&&ae.dataset.t&&TT[ae.dataset.t]){clearTimeout(TT[ae.dataset.t]);delete TT[ae.dataset.t];commitText(CUR,ae.dataset.t,ae.value)}}
+SB.addEventListener('focusout',e=>{const t=e.target.dataset&&e.target.dataset.t;if(t&&TT[t]){clearTimeout(TT[t]);delete TT[t];commitText(CUR,t,e.target.value)}if(t)setTimeout(()=>{if(STALE&&!SB.contains(document.activeElement))drawSheet()},0)});
+let tx0=null;SB.addEventListener('touchstart',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)){tx0=null;return}const t=e.touches[0];tx0=[t.clientX,t.clientY]},{passive:true});
+SB.addEventListener('touchend',e=>{if(!tx0)return;const t=e.changedTouches[0],dx=t.clientX-tx0[0],dy=t.clientY-tx0[1];tx0=null;if(Math.abs(dx)>80&&Math.abs(dy)<50)step(dx<0?1:-1)},{passive:true});
+document.addEventListener('keydown',e=>{if($('t-audit').hidden||!CUR||$('dlg').open)return;if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+ if(e.key==='ArrowRight'||e.key==='ArrowDown'&&isDesk()){e.preventDefault();step(1)}else if(e.key==='ArrowLeft'||e.key==='ArrowUp'&&isDesk()){e.preventDefault();step(-1)}else if(e.key==='Escape')closeSheet()});
+
+/* search, chips, filter sheet */
+$('q').addEventListener('input',()=>{F.q=$('q').value;SHOW=40;drawAudit()});
+$('q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=$('q').value.trim();const hit=BY[v]||A.find(a=>norm(a.id)===norm(v));
+ if(hit){$('q').blur();const q0=F.q;F.q='';const seq=filtered().map(a=>a.key);F.q=q0;openAsset(hit.key,seq)}else if(v){const L=filtered();if(L.length===1){$('q').blur();openAsset(L[0].key,[L[0].key])}else if(!L.length)toast('“'+v+'” is not on the list. Add it under Export › Add an asset.')}});
+$('quick').onclick=e=>{const c=e.target.closest('[data-clr]');if(c){F[c.dataset.clr]='';SHOW=40;drawAudit();return}const q=e.target.closest('[data-qk]');if(!q)return;F.quick=q.dataset.qk;SHOW=40;drawAudit();buzz()};
+$('moreBtn').onclick=()=>{SHOW+=60;drawAudit()};
+$('filt').onclick=()=>{const D={};A.forEach(a=>(D[a.dept]=D[a.dept]||[]).push(a));
+ const opt=(v,lab,sub,on,attr)=>`<button type="button" class="opt" ${attr}="${esc(v)}" aria-pressed="${on}"><span>${esc(lab)}</span><small>${esc(sub)}</small></button>`;
+ dialog('Filter',`<b>Result</b><div class="chips" style="flex-wrap:wrap">${[['','Any'],['none','Not started'],['prog','In progress'],['ok','All OK'],['issue','Issue']].map(x=>`<button type="button" class="chip" data-fst="${x[0]}" aria-pressed="${F.st===x[0]}">${x[1]}</button>`).join('')}</div>
+  <b>Department</b><div style="margin-top:8px">${opt('','All departments',A.length+' assets',!F.dept,'data-fd')}${Object.keys(D).sort().map(d=>{const s=stats(D[d]);return opt(d,d,(s.ok+s.issue)+'/'+s.n+' done'+(s.issue?' · '+s.issue+(s.issue===1?' issue':' issues'):''),F.dept===d,'data-fd')}).join('')}</div>`,
+  '<button class="btn ghost" id="fClr">Clear</button><button class="btn go" id="fGo">Show</button>');
+ let st=F.st,dp=F.dept;const upd=()=>{const n=A.filter(a=>(!dp||a.dept===dp)&&(!st||result(a)===st)).length;$('fGo').textContent='Show '+n+' asset'+(n===1?'':'s')};upd();
+ $('dB').onclick=e=>{const s=e.target.closest('[data-fst]');if(s){st=s.dataset.fst;$('dB').querySelectorAll('[data-fst]').forEach(x=>x.setAttribute('aria-pressed',x===s));upd()}
+  const d=e.target.closest('[data-fd]');if(d){dp=d.dataset.fd;$('dB').querySelectorAll('[data-fd]').forEach(x=>x.setAttribute('aria-pressed',x===d));upd()}};
+ $('fClr').onclick=()=>{st='';dp='';$('dB').querySelectorAll('[aria-pressed]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.fst===''||x.dataset.fd===''));upd()};
+ $('fGo').onclick=()=>{F.st=st;F.dept=dp;SHOW=40;$('dlg').close();drawAudit();window.scrollTo(0,0)}};
+function showHist(k){const L=LOG.filter(e=>e.k===k);dialog('History · '+k,L.length?L.map(e=>`<p style="margin:0 0 10px"><b>${esc(FIELD_NAMES[e.f]||e.f)}</b>: ${esc(vtxt(e.f,e.o))} → ${esc(vtxt(e.f,e.n))}${e.x?' <i>(undone)</i>':''}${e.ru?' <i>(undo)</i>':''}<br><small style="color:var(--mut)">${esc(nm(e.u))} · ${esc(fmt(e.t))}</small></p>`).join(''):'<p>No changes recorded yet.</p>','<button class="btn go" id="cN">Close</button>');$('cN').onclick=()=>$('dlg').close()}
+
+/* scan */
+if('BarcodeDetector' in window)$('scan').hidden=false;
+$('scan').onclick=()=>$('scanFile').click();
+$('scanFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const bd=new BarcodeDetector();const img=await createImageBitmap(f);const r=await bd.detect(img);
+ if(!r.length){toast('No barcode found — try again closer, or type the ID.');return}const v=r[0].rawValue.trim();$('q').value=v;F.q=v;drawAudit();$('q').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))}catch(err){toast('Could not read the barcode here — type the ID instead.')}};
+
+/* ---------- progress / dashboard ---------- */
+function stats(list){const s={n:list.length,ok:0,issue:0,prog:0,none:0,ppm:0,loc:0,file:0,reg:0,ppmq:0};
+ for(const a of list){s[result(a)]++;if(a.ppm==='due')s.ppm++;if(!a.ppm)s.ppmq++;if(a.loc==='no'||a.loc==='moved')s.loc++;if(a.file==='no'||!fileLoc(a))s.file++;if(unreg(a))s.reg++}return s}
+function drawProgress(){const s=stats(A);if(!s.n)return;const w=x=>(100*x/s.n).toFixed(2)+'%';
+ $('pbar').innerHTML=`<i class="o" style="width:${w(s.ok)}"></i><i class="x" style="width:${w(s.issue)}"></i><i class="p" style="width:${w(s.prog)}"></i>`;
+ const pc=100*(s.ok+s.issue)/s.n;$('ppct').textContent=(pc>0&&pc<10?pc.toFixed(1):Math.round(pc))+'%';$('ptxt').textContent=(s.ok+s.issue)+' of '+s.n+' audited · '+s.issue+' with issues'}
+function drawDash(){const s=stats(A);
+ const K=[['todo','','Still to check',s.none+s.prog],['','ok','All OK',s.ok],['','issue','With an issue',s.issue],['ppm','','PPM not done',s.ppm],['ppmq','','PPM not checked',s.ppmq],['loc','','Not in department',s.loc],['file','','File missing / no location',s.file],['reg','','Not registered',s.reg]];
+ $('dTitle').textContent=Math.round(100*(s.ok+s.issue)/(s.n||1))+'% audited · '+s.issue+' to follow up';
+ $('kpis').innerHTML=K.map(k=>`<button class="kpi ${k[1]==='issue'||['ppm','loc','file','reg'].includes(k[0])?'bad':k[1]==='ok'?'ok':''}" data-st="${k[1]}" data-qk="${k[0]}"><b>${k[3]}</b><span>${k[2]}</span></button>`).join('');
+ const D={};A.forEach(a=>(D[a.dept]=D[a.dept]||[]).push(a));
+ $('dList').innerHTML=Object.keys(D).sort((x,y)=>D[y].length-D[x].length).map(d=>{const t=stats(D[d]);const w=x=>(100*x/t.n).toFixed(1)+'%';
+  const iss=[t.ppm&&t.ppm+' PPM not done',t.loc&&t.loc+' not in dept',t.file&&t.file+' file missing',t.reg&&t.reg+' not registered'].filter(Boolean).join(' · ');
+  return`<button class="dr" data-dept="${esc(d)}"><b>${esc(d)}</b><span class="n">${t.ok+t.issue}/${t.n} done</span><div class="mini"><i class="o" style="width:${w(t.ok)}"></i><i class="x" style="width:${w(t.issue)}"></i><i class="p" style="width:${w(t.prog)}"></i></div>${iss?`<span class="sm2">${esc(iss)}</span>`:''}</button>`}).join('');
+ const P={};const td=new Date().toDateString();for(const e of LOG){if(!e.u)continue;const p=P[e.u]=P[e.u]||{t:0,all:0,a:0};p.all++;if(new Date(e.t).toDateString()===td)p.t++}
+ A.forEach(a=>{if(a.by){(P[a.by]=P[a.by]||{t:0,all:0,a:0}).a++}});
+ $('pTable').tBodies[0].innerHTML=Object.keys(P).filter(Boolean).map(u=>`<tr><td>${esc(nm(u))}</td><td class="n">${P[u].t}</td><td class="n">${P[u].all}</td><td class="n">${P[u].a}</td></tr>`).join('')||'<tr><td colspan="4" style="color:var(--mut)">No changes yet.</td></tr>'}
+$('kpis').onclick=e=>{const b=e.target.closest('.kpi');if(!b)return;F={q:'',dept:'',st:b.dataset.st,quick:b.dataset.qk};$('q').value='';SHOW=40;show('audit')};
+$('dList').onclick=e=>{const b=e.target.closest('[data-dept]');if(!b)return;F={q:'',dept:b.dataset.dept,st:'',quick:''};$('q').value='';SHOW=40;show('audit')};
+/* ---------- log view ---------- */
+function drawLog(){const w=$('lWho');const cur=w.value;const us=[...new Set(LOG.map(e=>e.u).filter(Boolean))];w.innerHTML='<option value="">Everyone</option>'+us.map(u=>`<option value="${esc(u)}">${esc(nm(u))}</option>`).join('');w.value=cur;
+ const q=norm($('lq').value);const L=LOG.filter(e=>(!w.value||e.u===w.value)&&(!q||norm([e.k,FIELD_NAMES[e.f]||e.f,vtxt(e.f,e.o),vtxt(e.f,e.n)].join(' ')).includes(q)));
+ $('logl').innerHTML=L.slice(0,LSHOW).map(e=>{const canU=!e.x&&!e.ru&&BY[e.k]&&e.f!=='restore'&&e.f!=='added';return`<div class="le${e.x?' x':''}"><div><b>${esc(e.k)}</b> · ${esc(FIELD_NAMES[e.f]||e.f)} <span class="ch"><s>${esc(vtxt(e.f,e.o))}</s> → <ins>${esc(vtxt(e.f,e.n))}</ins></span>${e.ru?' <i>(undo)</i>':''}${e.x?' <i>(undone)</i>':''}</div><div>${canU?`<button class="btn sm ghost" data-u="${esc(e.id)}">Undo</button>`:''}</div><div class="t">${esc(nm(e.u))} · ${esc(fmt(e.t))}</div></div>`}).join('')||'<div class="empty">No changes yet.</div>';
+ $('lMore').hidden=L.length<=LSHOW}
+$('logl').onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;const en=LOG.find(x=>x.id===b.dataset.u);if(en)undoEntries([en])};
+$('lq').oninput=drawLog;$('lWho').onchange=drawLog;$('lMore').onclick=()=>{LSHOW+=100;drawLog()};
+
+/* ---------- backups (kept online; the last 60) ---------- */
+const stampT=()=>new Date().toTimeString().slice(0,8).replace(/:/g,'');
+function snapshot(kind){return JSON.stringify({app:'mair-equipment-audit-online',kind,at:now(),by:ME.id,count:A.length,assets:Object.fromEntries(A.map(a=>[a.key,a]))})}
+async function makeBackup(kind){const id=today()+(kind==='auto'?'':'_'+stampT()+'_'+kind);const j=snapshot(kind);
+ await FBX.set('backupData/'+id,{json:j});await FBX.set('backups/'+id,{at:now(),kind,by:ME.id,count:A.length,size:j.length});
+ if(isAdmin())pruneBackups();return id}
+async function listBackups(){return(await FBX.list('backups',{order:['at','desc'],limit:30})).map(d=>Object.assign({n:d.id},d.data))}
+async function pruneBackups(){try{const L=await FBX.list('backups',{order:['at','desc']});for(const b of L.slice(60)){await FBX.del('backups/'+b.id);await FBX.del('backupData/'+b.id)}}catch(e){}}
+async function daily(){if(!A.length)return;try{if(!(await FBX.get('backups/'+today())))await makeBackup('auto')}catch(e){}}
+async function drawBk(){let L=[];try{L=await listBackups()}catch(e){}const kind=k=>k==='pre-restore'?'Before a restore':k==='manual'?'Manual':'Daily (automatic)';
+ $('bkTable').tBodies[0].innerHTML=L.map(b=>`<tr><td>${esc(fmt(b.at))}</td><td>${kind(b.kind)}${b.by?' · '+esc(b.by):''}</td><td class="n">${Math.round((b.size||0)/1024)} KB</td><td>${isAdmin()?`<button class="btn sm ghost" data-rs="${esc(b.n)}">Restore</button>`:''}</td></tr>`).join('')||'<tr><td colspan="4" style="color:var(--mut)">No backups yet – the first one is saved automatically today.</td></tr>'}
+$('bkNow').onclick=async()=>{$('bkNow').disabled=true;try{await makeBackup('manual');toast('Backup saved.');drawBk()}catch(e){toast('Backup failed: '+friendlyErr(e))}$('bkNow').disabled=false};
+$('bkDl').onclick=()=>{const b=new Blob([snapshot('download')],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Equipment_Audit_backup_'+today()+'.json';document.body.appendChild(a);a.click();a.remove()};
+/* restoring writes the differences as ordinary changes, so it shows in the history and can itself be undone */
+async function restoreFrom(map,label){let n=0;const keys=Object.keys(map);
+ for(const k of keys){const a=BY[k],b=map[k];if(!a||!b)continue;const p={};for(const f of AUDIT_FIELDS){if(!(f in b)&&f==='dept')continue;const v=b[f]==null?'':b[f],o=a[f]==null?'':a[f];if(String(v)!==String(o))p[f]=v}if(Object.keys(p).length){change(k,p,{bulk:true,quiet:true,restore:label});n++}}
+ record([{id:rid(),t:now(),u:ME.id,k:'(all)',f:'restore',o:'',n:label+' · '+n+' assets changed'}]);derive();rerender();toast('Restored '+label+': '+n+' asset(s) changed.');return n}
+$('bkTable').onclick=async e=>{const b=e.target.closest('[data-rs]');if(!b||!isAdmin())return;
+ if(!await confirmBox('Restore this backup?','Audit answers go back to how they were in backup '+b.dataset.rs+'. A backup of the current state is saved first, and the restore can be undone from History.','Restore',true))return;
+ try{const d=await FBX.get('backupData/'+b.dataset.rs);if(!d)throw new Error('backup not found');const o=JSON.parse(d.json);await makeBackup('pre-restore');await restoreFrom(o.assets||{},'backup '+b.dataset.rs);drawBk()}catch(err){toast('Restore failed: '+friendlyErr(err))}};
+$('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!isAdmin())return;try{const o=JSON.parse(await f.text());let map=null,label='';
+  if((o.app==='mair-equipment-audit-local'||o.app==='mair-equipment-audit-online')&&o.assets){map=o.assets;label='file '+f.name}
+  else if(o.app==='mair-equipment-audit'&&o.chunks){map={};for(const c in o.chunks)Object.assign(map,o.chunks[c]);label='older online version backup'}
+  else throw new Error('not a backup from this app');
+  const extra=Object.keys(map).filter(k=>!BY[k]&&map[k]&&map[k].added);
+  if(!await confirmBox('Bring in these answers?','Answers from '+label+' ('+fmt(o.at)+') replace the current ones where they differ'+(extra.length?', and '+extra.length+' added asset(s) are added':'')+'. A backup is saved first.','Bring them in',true))return;
+  await makeBackup('pre-restore');
+  if(extra.length){record(extra.map(k=>{const a=map[k];return{id:rid(),t:now(),u:ME.id,k,f:'added',o:'',n:a.name||k,asset:{id:a.id||k,name:a.name||'',model:a.model||'',dept:a.dept||deptOf(k),fs:a.fs||'Not registered',fl:a.fl||'',row:a.row||''}}}));derive()}
+  await restoreFrom(map,label)}catch(err){toast('Couldn’t use that file: '+friendlyErr(err))}};
+
+/* ---------- Excel report (downloaded) ---------- */
+function loadXLSX(){if(window.XLSX)return Promise.resolve();return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=()=>window.XLSX?res():rej(new Error('Excel library missing'));sc.onerror=()=>rej(new Error('needs internet to load the Excel tool'));document.head.appendChild(sc)})}
+function workbook(){const L=ALL.filter(e=>e.f!=='_undone');const und=new Set(ALL.filter(e=>e.f==='_undone').map(e=>e.target));
+ const H=['LegacyID','Asset name','Model','Department','Index file status','Index file location','Index row','PPM','PPM date','In department','Found at / note','File at location','File location (verified)','Registered in index','Audit result','Notes','Last checked by','Last checked at','Added during audit'];
+ const row=a=>[a.id,a.name,a.model,a.dept,a.fs,a.fl,a.row,vtxt('ppm',a.ppm),a.ppmDate||'',vtxt('loc',a.loc),a.locNote||'',vtxt('file',a.file),fileLoc(a),vtxt('reg',regEff(a))+(!a.reg&&regEff(a)==='yes'?' (from index)':''),RLAB[result(a)],a.notes||'',a.by||'',a.at?new Date(a.at).toLocaleString('en-GB'):'',a.added?'Yes':''];
+ const wb=XLSX.utils.book_new();const mk=(rows,cols)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=cols.map(w=>({wch:w}));ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(rows.length-1,1),c:rows[0].length-1}})};return ws};
+ const W=[24,26,20,12,16,10,8,10,11,12,22,12,12,16,12,30,18,18,8];
+ XLSX.utils.book_append_sheet(wb,mk([H,...A.map(row)],W),'Audit');
+ XLSX.utils.book_append_sheet(wb,mk([H,...A.filter(a=>result(a)==='issue').map(row)],W),'Issues');
+ const D={};A.forEach(a=>(D[a.dept]=D[a.dept]||[]).push(a));const SH=['Department','Assets','Audited','All OK','Issues','In progress','Not started','PPM not done','Not in dept','File missing / no location','Not registered'];
+ const sumRows=Object.keys(D).sort().map(d=>{const t=stats(D[d]);return[d,t.n,t.ok+t.issue,t.ok,t.issue,t.prog,t.none,t.ppm,t.loc,t.file,t.reg]});const T=stats(A);
+ XLSX.utils.book_append_sheet(wb,mk([SH,...sumRows,['TOTAL',T.n,T.ok+T.issue,T.ok,T.issue,T.prog,T.none,T.ppm,T.loc,T.file,T.reg]],[16,8,9,8,8,11,11,12,11,22,14]),'By department');
+ XLSX.utils.book_append_sheet(wb,mk([['When','Who','Asset','Field','From','To','Note'],...L.map(e=>[new Date(e.t).toLocaleString('en-GB'),e.u||'',e.k,FIELD_NAMES[e.f]||e.f,vtxt(e.f,e.o),vtxt(e.f,e.n),[und.has(e.id)?'undone':'',e.ru?'undo':'',e.rs?'restore':''].filter(Boolean).join(' ')])],[18,18,24,18,18,18,10]),'Change log');
+ return new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}))}
+$('xls').onclick=async()=>{try{toast('Preparing the Excel file…');await loadXLSX();const b=new Blob([workbook()]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Equipment_Audit_'+today()+'.xlsx';document.body.appendChild(a);a.click();a.remove();toast('Excel report downloaded.')}catch(e){toast('Couldn’t build the file: '+e.message)}};
+
+/* ---------- account panel ---------- */
+function drawPeople(){const adm=isAdmin();
+ $('fStat').className='note '+(saveErr?'bad':'');
+ $('fStat').textContent='Signed in as '+ME.id+(adm?' (admin)':'')+' · '+(saveErr?'last save failed – check the connection':'last saved '+(lastSaved?new Date(lastSaved).toLocaleTimeString('en-GB'):'—'));
+ const per={};for(const id in DOCS){const d=DOCS[id];if(d&&d.user)per[d.user]=(per[d.user]||0)+((d.entries||[]).length)}
+ const on=onlineNow();
+ $('people').innerHTML='<b>Online now:</b> '+(on.length?on.map(esc).join(', '):'only you')+'<br><b>Changes made:</b> '+(Object.keys(per).sort().map(u=>esc(u)+' '+per[u]).join(' · ')||'none yet')}
+async function drawData(){document.querySelectorAll('.adminOnly').forEach(x=>x.hidden=!isAdmin());drawPeople();drawAcc();drawBk()}
+$('meChange').onclick=async()=>{if(PENDING>0&&navigator.onLine){toast('Wait until “Saved” shows first.');return}if(!await confirmBox('Sign out?','You’ll need your password to sign in again on this device.','Sign out'))return;
+ try{await FBX.del('presence/'+ME.id)}catch(e){}await FBX.signOut();location.reload()};
+
+/* ---------- add / import ---------- */
+$('addAsset').onclick=()=>{const depts=[...new Set(A.map(a=>a.dept))].sort();
+ dialog('Add an asset',`<label class="f"><span>Asset ID (LegacyID)</span><input type="text" id="nI"></label><label class="f"><span>Asset name</span><input type="text" id="nN"></label><label class="f"><span>Model</span><input type="text" id="nM"></label><label class="f"><span>Department</span><input type="text" id="nD" list="dl"><datalist id="dl">${depts.map(d=>`<option value="${esc(d)}">`).join('')}</datalist></label><label class="f"><span>File location (if known)</span><input type="text" id="nF"></label><div class="note bad" id="nE"></div>`,'<button class="btn ghost" id="cN">Cancel</button><button class="btn go" id="cY">Add</button>');
+ $('nI').oninput=()=>{$('nD').value=$('nD').value||deptOf($('nI').value)};$('cN').onclick=()=>$('dlg').close();
+ $('cY').onclick=()=>{const id=$('nI').value.trim();if(!id){$('nE').textContent='Enter the asset ID.';return}if(BY[id]){$('nE').textContent='That asset is already on the list.';return}
+  const asset={id,name:$('nN').value.trim(),model:$('nM').value.trim(),dept:$('nD').value.trim()||deptOf(id),fs:'Not registered',fl:'',row:''};const fl2=$('nF').value.trim();
+  $('dlg').close();record([{id:rid(),t:now(),u:ME.id,k:id,f:'added',o:'',n:asset.name||id,asset}]);derive();if(fl2)change(id,{fl2},{quiet:true});
+  F={q:id,dept:'',st:'',quick:''};$('q').value=id;show('audit');setTimeout(()=>{if(BY[id])openAsset(id,[id])},300);toast(id+' added.')}};
+$('impFile').onchange=e=>{if(!isAdmin())return;importFile(e.target.files[0],false);e.target.value=''};
+async function readList(f){
+ if(/\.json$/i.test(f.name)){const o=JSON.parse(await f.text());const arr=Array.isArray(o)?o:(o.assets||[]);
+  return arr.map(x=>Array.isArray(x)?{id:x[0],name:x[1],model:x[2],fs:x[3],fl:x[4],row:x[5]}:x).map(a=>({id:String(a.id||'').trim(),name:a.name||'',model:a.model||'',fs:a.fs||'',fl:a.fl||'',row:String(a.row||''),...(a.dept?{dept:a.dept}:{})})).filter(a=>a.id)}
+ await loadXLSX();const wb=XLSX.read(await f.arrayBuffer());let rows=null;for(const n of wb.SheetNames){const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''});const h=r.findIndex(x=>x.some(c=>/legacy ?id|asset ?(no|number|id)/i.test(c)));if(h>=0){rows={h,r};if(/all assets/i.test(n))break}}
+ if(!rows)throw new Error('no LegacyID / Asset No column found');const H=rows.r[rows.h].map(x=>String(x));const col=re=>H.findIndex(x=>re.test(x));
+ const ci={id:col(/legacy ?id|asset ?(no|number|id)/i),name:col(/asset name|equipment|description|^name/i),model:col(/model/i),fs:col(/file status/i),fl:col(/file location|location/i),row:col(/index row/i)};
+ return rows.r.slice(rows.h+1).map(r=>({id:String(r[ci.id]||'').trim(),name:ci.name>=0?String(r[ci.name]).trim():'',model:ci.model>=0?String(r[ci.model]).trim():'',fs:ci.fs>=0?String(r[ci.fs]).trim():'',fl:ci.fl>=0?String(r[ci.fl]).trim():'',row:ci.row>=0?String(r[ci.row]).trim():''})).filter(a=>a.id)}
+async function importFile(f,first){if(!f)return;const msg=first?$('setupMsg'):$('impMsg');msg.className='note';msg.textContent='Reading '+f.name+'…';
+ try{const list=await readList(f);if(!list.length)throw new Error('no assets found in the file');
+  if(first){msg.textContent='Saving '+list.length+' assets…';await seed(list);return}
+  const base=JSON.parse(JSON.stringify(BASELIST||[]));const idx={};base.forEach((a,i)=>idx[a.id]=i);let add=0,upd=0;
+  for(const a of list){if(a.id in idx){const ex=base[idx[a.id]];let ch=false;for(const k of ['name','model','fs','fl','row'])if(a[k]&&a[k]!==ex[k]){ex[k]=a[k];ch=true}if(ch)upd++}else if(!BY[a.id]){a.dept=a.dept||deptOf(a.id);base.push(a);add++}}
+  await track(FBX.set('assets/list',{app:'mair-equipment-audit-online',v:1,updated:now(),by:ME.id,assets:base}));
+  record([{id:rid(),t:now(),u:ME.id,k:'(list)',f:'import',o:'',n:'Import '+f.name+': '+add+' new, '+upd+' updated'}]);
+  msg.textContent='Done: '+add+' new asset(s) added, '+upd+' updated. Audit answers were not changed.'}
+ catch(err){msg.className='note bad';msg.textContent='Couldn’t import: '+friendlyErr(err)}}
+
+/* ---------- tabs ---------- */
+function show(t){document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);
+ if(t!=='audit'&&$('sheet').classList.contains('open')){flushText();closeSheet()}
+ if(t==='audit')drawAudit();if(t==='dash')drawDash();if(t==='log')drawLog();if(t==='data')drawData();window.scrollTo(0,0)}
+document.querySelector('nav.tabs').onclick=e=>{const b=e.target.closest('button');if(b){buzz();show(b.dataset.tab)}};
+{const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--bandH',$('band').offsetHeight+'px'));ro.observe($('band'))}
+matchMedia('(min-width:1000px)').addEventListener('change',()=>{document.body.style.overflow='';document.body.classList.remove('sheetOpen');$('sheet').classList.remove('open');drawSheet()});
+drawSheet();
+/* ---------- start ---------- */
+boot();
+
+}
+</script>
+</body>
+</html>
