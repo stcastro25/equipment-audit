@@ -514,6 +514,7 @@ async function boot(){status();await fbReady();
   if(rdErr){await FBX.signOut();u=null;msg='Signed in, but the database could not be reached from this network ('+((rdErr&&(rdErr.code||rdErr.message))||'error')+'). Try again, or try on mobile data.';continue}
   if(!MEDOC||!MEDOC.active){await FBX.signOut();u=null;msg='This account isn’t active any more. Ask Aasief or Seth for a new one-time password.';continue}
   break}
+ if(MEDOC.role!=='admin'&&MEDOC.apps&&MEDOC.apps.audit!==true){fatal('No access to Equipment Audit','Your account doesn’t include Equipment Audit. Ask an admin to tick it in <a href="/hub/#team">MAIR Biomed → Team &amp; access</a>.',false);return}
  UID=u.uid;ME.id=MEDOC.name;
  if(MEDOC.must){for(;;){const np=await newPw('Choose your password',true);try{await FBX.setPw(np);await FBX.update('users/'+UID,{must:false});MEDOC.must=false;$('dlg').close();toast('Password saved. Welcome, '+ME.id.split(' ')[0]+'!');break}
   catch(e){if(/recent-login/.test((e&&e.code)||'')){await FBX.signOut();$('dlg').close();location.reload();return}$('npE').textContent='Couldn’t save it: '+friendlyErr(e)}}}
@@ -522,8 +523,8 @@ async function boot(){status();await fbReady();
 
 /* ---------- admins: people & passwords ---------- */
 async function rosterEdit(fn){const r=(await FBX.get('public/roster'))||{users:[]};fn(r);await FBX.set('public/roster',r);ROSTER=r}
-async function createAccount(name,role){const pw=otp(),email=emailFor(name);const uid=await FBX.createUser(email,pw);
- await FBX.set('users/'+uid,{name,role,must:true,active:true,email});
+async function createAccount(name,role,keep){const pw=otp(),email=emailFor(name);const uid=await FBX.createUser(email,pw);
+ await FBX.set('users/'+uid,Object.assign({name,role,must:true,active:true,email,apps:{audit:true}},keep||{}));
  await rosterEdit(r=>{r.users=(r.users||[]).filter(u=>u.name!==name).concat({name,email,role})});return pw}
 async function usersOf(name){return(await FBX.list('users')).filter(d=>d.data.name===name)}
 async function drawAcc(){if(!isAdmin()){$('accCard').hidden=true;return}$('accCard').hidden=false;
@@ -535,7 +536,7 @@ function showOtps(list){dialog(list.length>1?'One-time passwords':'One-time pass
  $('cC').onclick=()=>{const t='Equipment Audit – sign in at '+location.href.split('#')[0]+'\n'+list.map(([n,p])=>n+': '+p).join('\n');navigator.clipboard.writeText(t).then(()=>toast('Copied.'),()=>prompt('Copy this:',t))};$('cN').onclick=()=>$('dlg').close()}
 $('accTable').onclick=async e=>{if(!isAdmin())return;const r=e.target.closest('[data-ar]'),d=e.target.closest('[data-ad]'),x=e.target.closest('[data-ax]');const b=r||d||x;if(!b)return;b.disabled=true;
  try{if(r){const n=r.dataset.ar;if(n===ME.id){$('pwChange').click();return}if(!await confirmBox('New password for '+n+'?','Their old password stops working and you get a one-time password to give them.','Make new password'))return;
-   const old=await usersOf(n);const role=(acct(n)||{}).role||'user';const pw=await createAccount(n,role);for(const o of old)await FBX.del('users/'+o.id);showOtps([[n,pw]])}
+   const old=await usersOf(n);const role=(acct(n)||{}).role||'user';const o0=old[0],keep=o0?Object.assign(o0.data.apps?{apps:o0.data.apps}:{},{hrsKey:o0.data.hrsKey||o0.id}):null;const pw=await createAccount(n,role,keep);for(const o of old)await FBX.del('users/'+o.id);showOtps([[n,pw]])}
   if(d){const n=d.dataset.ad,role=(acct(n)||{}).role==='admin'?'user':'admin';for(const o of await usersOf(n))await FBX.update('users/'+o.id,{role});await rosterEdit(R=>{const u=R.users.find(z=>z.name===n);if(u)u.role=role});toast(n+' is now '+(role==='admin'?'an admin':'a user')+'.')}
   if(x){const n=x.dataset.ax;if(!await confirmBox('Remove '+n+'?','They can no longer sign in. Their past changes stay in the history.','Remove',true))return;for(const o of await usersOf(n))await FBX.del('users/'+o.id);await rosterEdit(R=>{R.users=R.users.filter(z=>z.name!==n)});toast(n+' removed.')}
   drawAcc()}catch(err){toast('Couldn’t save: '+friendlyErr(err))}finally{b.disabled=false}};
