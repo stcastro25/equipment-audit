@@ -194,7 +194,7 @@ async function boot() {
   const au = await import(G + 'firebase-auth.js');
   const fs = await import(G + 'firebase-firestore.js');
   const app = initializeApp(CFG);
-  const auth = au.getAuth(app);
+  const auth = (()=>{try{return au.initializeAuth(app,{persistence:au.browserLocalPersistence})}catch(e){return au.getAuth(app)}})();
   try { await au.setPersistence(auth, au.browserLocalPersistence); } catch (e) {}
   let db;
   try { db = fs.initializeFirestore(app, { experimentalForceLongPolling: true, localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
