@@ -510,8 +510,9 @@ async function boot(){status();await fbReady();
  for(;;){
   if(!u){try{ROSTER=await FBX.get('public/roster')}catch(e){fatal('Can’t reach the online database',esc(friendlyErr(e)),true);return}
    if(!ROSTER||!(ROSTER.users||[]).length)await bootstrapDlg();else await signInDlg(msg);u=FBX.user();if(!u)continue}
-  let rdErr=null;try{MEDOC=await FBX.get('users/'+u.uid)}catch(e){MEDOC=null;rdErr=e}
-  if(rdErr){await FBX.signOut();u=null;msg='Signed in, but the database could not be reached from this network ('+((rdErr&&(rdErr.code||rdErr.message))||'error')+'). Try again, or try on mobile data.';continue}
+  let rdErr=null;for(let i=0;i<5;i++){try{MEDOC=await FBX.get('users/'+u.uid);rdErr=null;break}catch(e){MEDOC=null;rdErr=e;if(/permission/.test((e&&e.code)||''))break;await new Promise(r=>setTimeout(r,700*(i+1)))}}
+  if(rdErr&&!/permission/.test(rdErr.code||'')){fatal('Can’t reach the online database','You are still signed in – the network is slow or blocked. Check the Wi-Fi or mobile data, then try again.<br><small>'+esc(rdErr.code||rdErr.message||'error')+'</small>',true);return}
+  if(rdErr){await FBX.signOut();u=null;msg='That login is not on the MAIR team list. Sign in with your MAIR name and password.';continue}
   if(!MEDOC||!MEDOC.active){await FBX.signOut();u=null;msg='This account isn’t active any more. Ask Aasief or Seth for a new one-time password.';continue}
   break}
  if(MEDOC.role!=='admin'&&MEDOC.apps&&MEDOC.apps.audit!==true){fatal('No access to Equipment Audit','Your account doesn’t include Equipment Audit. Ask an admin to tick it in <a href="/hub/#team">MAIR Biomed → Team &amp; access</a>.',false);return}
